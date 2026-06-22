@@ -1,0 +1,56 @@
+<?php
+
+namespace App\Models;
+
+use Illuminate\Database\Eloquent\Factories\HasFactory;
+use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\SoftDeletes;
+
+class Asset extends Model
+{
+    use HasFactory;
+    use SoftDeletes;
+
+    protected $table = 'm_asset';
+
+    protected $fillable = [
+
+        'asset_cat_id',
+
+        'wilayah_id',
+
+        'asset_code',
+
+        'asset_name',
+
+        'address',
+
+        'latitude',
+
+        'longitude',
+
+        'status',
+
+        'purchase_date',
+
+        'acquisition_value',
+
+        'notes',
+
+    ];
+
+    public function category()
+    {
+        return $this->belongsTo(
+            AsCat::class,
+            'asset_cat_id'
+        );
+    }
+
+    public function wilayah()
+    {
+        return $this->belongsTo(
+            Wilayah::class
+        );
+    }
+}
