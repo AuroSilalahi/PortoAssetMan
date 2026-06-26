@@ -58,4 +58,13 @@ class User extends Authenticatable
         'remember_token',
 
     ];
+    public function isAdmin(): bool
+    {
+        return $this->role === self::ROLE_ADMIN;
+    }
+
+    public function isStaff(): bool
+    {
+        return $this->role === self::ROLE_STAFF;
+    }
 }

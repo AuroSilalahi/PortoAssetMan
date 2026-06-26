@@ -2,10 +2,10 @@
 
 namespace App\Http\Controllers;
 
-use App\Models\Penyewaan;
+use App\Models\Pembayaran;
 use Illuminate\Http\Request;
 
-class PenyewaanController extends Controller
+class PaymentController extends Controller
 {
     /**
      * Display a listing of the resource.
@@ -34,7 +34,7 @@ class PenyewaanController extends Controller
     /**
      * Display the specified resource.
      */
-    public function show(Penyewaan $penyewaan)
+    public function show(Pembayaran $pembayaran)
     {
         //
     }
@@ -42,7 +42,7 @@ class PenyewaanController extends Controller
     /**
      * Show the form for editing the specified resource.
      */
-    public function edit(Penyewaan $penyewaan)
+    public function edit(Pembayaran $pembayaran)
     {
         //
     }
@@ -50,7 +50,7 @@ class PenyewaanController extends Controller
     /**
      * Update the specified resource in storage.
      */
-    public function update(Request $request, Penyewaan $penyewaan)
+    public function update(Request $request, Pembayaran $pembayaran)
     {
         //
     }
@@ -58,7 +58,7 @@ class PenyewaanController extends Controller
     /**
      * Remove the specified resource from storage.
      */
-    public function destroy(Penyewaan $penyewaan)
+    public function destroy(Pembayaran $pembayaran)
     {
         //
     }

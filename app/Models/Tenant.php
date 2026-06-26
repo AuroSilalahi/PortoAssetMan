@@ -6,12 +6,12 @@ use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\SoftDeletes;
 
-class Penyewa extends Model
+class Tenant extends Model
 {
     use HasFactory;
     use SoftDeletes;
 
-    protected $table = "m_penyewa";
+    protected $table = "m_tenant";
 
     protected $fillable = [
         "tenant_code",

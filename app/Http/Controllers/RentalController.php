@@ -2,10 +2,10 @@
 
 namespace App\Http\Controllers;
 
-use App\Models\AsCat;
+use App\Models\Penyewaan;
 use Illuminate\Http\Request;
 
-class AsCatController extends Controller
+class RentalController extends Controller
 {
     /**
      * Display a listing of the resource.
@@ -34,7 +34,7 @@ class AsCatController extends Controller
     /**
      * Display the specified resource.
      */
-    public function show(AsCat $asCat)
+    public function show(Penyewaan $penyewaan)
     {
         //
     }
@@ -42,7 +42,7 @@ class AsCatController extends Controller
     /**
      * Show the form for editing the specified resource.
      */
-    public function edit(AsCat $asCat)
+    public function edit(Penyewaan $penyewaan)
     {
         //
     }
@@ -50,7 +50,7 @@ class AsCatController extends Controller
     /**
      * Update the specified resource in storage.
      */
-    public function update(Request $request, AsCat $asCat)
+    public function update(Request $request, Penyewaan $penyewaan)
     {
         //
     }
@@ -58,7 +58,7 @@ class AsCatController extends Controller
     /**
      * Remove the specified resource from storage.
      */
-    public function destroy(AsCat $asCat)
+    public function destroy(Penyewaan $penyewaan)
     {
         //
     }

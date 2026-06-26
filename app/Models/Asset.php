@@ -11,7 +11,7 @@ class Asset extends Model
     use HasFactory;
     use SoftDeletes;
 
-    protected $table = 'm_asset';
+    protected $table = 'm_aset';
 
     protected $fillable = [
 
@@ -42,7 +42,7 @@ class Asset extends Model
     public function category()
     {
         return $this->belongsTo(
-            AsCat::class,
+            AssetCategory::class,
             'asset_cat_id'
         );
     }
