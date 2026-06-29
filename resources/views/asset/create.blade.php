@@ -89,7 +89,7 @@
                             <option
                                 value="{{ $item->id }}"
                             >
-                                {{ $item->name }}
+                                {{ $item->nama }}
                             </option>
 
                         @endforeach

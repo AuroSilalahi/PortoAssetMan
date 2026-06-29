@@ -53,4 +53,9 @@ class Asset extends Model
             Wilayah::class
         );
     }
+
+    public function rentals()
+    {
+        return $this->hasMany(Rental::class);
+    }
 }

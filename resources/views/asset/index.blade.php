@@ -61,7 +61,7 @@
                             </td>
 
                             <td class="p-3">
-                                {{ $asset->wilayah?->name }}
+                                {{ $asset->wilayah?->nama }}
                             </td>
 
                             <td class="p-3">

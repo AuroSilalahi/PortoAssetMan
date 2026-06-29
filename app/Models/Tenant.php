@@ -23,5 +23,25 @@ class Tenant extends Model
         "npwp",
         "emergency_contact",
         "notes",
-    ] ;
+    ];
+
+    public function rentals()
+    {
+        return $this->hasMany(Rental::class);
+    }
+
+    public static function generateCode(): string
+    {
+        $year = now()->format('Y');
+
+        $lastTenant = self::whereYear('created_at', $year)
+            ->latest('id')
+            ->first();
+
+        $number = $lastTenant
+            ? ((int) substr($lastTenant->tenant_code, -5)) + 1
+            : 1;
+
+        return sprintf('TEN-%s-%05d', $year, $number);
+    }
 }

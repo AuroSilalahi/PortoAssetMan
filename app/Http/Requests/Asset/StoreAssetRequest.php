@@ -14,9 +14,9 @@ class StoreAssetRequest extends FormRequest
     public function rules(): array
     {
         return [
-            'asset_code' => 'required|string|max:50|unique:m_asset,asset_code',
+            'asset_code' => 'required|string|max:50|unique:m_aset,asset_code',
             'asset_name' => 'required|string|max:150',
-            'asset_cat_id' => 'required|exists:r_asset_cat,id',
+            'asset_cat_id' => 'required|exists:r_asset_catg,id',
             'wilayah_id' => 'required|exists:r_wilayah,id',
             'address' => 'required|string',
             'latitude' => 'nullable|numeric|between:-90,90',

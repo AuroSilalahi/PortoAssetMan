@@ -2,238 +2,355 @@
 
 @section('content')
 
-<div class="container mx-auto px-6 py-6">
+    <div class="max-w-7xl mx-auto">
 
-    {{-- Header --}}
-    <div class="mb-6">
+        <x-page-header title="Create Rental Contract" description="Register a new tenant and create a rental contract.">
 
-        <h1 class="text-2xl font-bold text-gray-800">
-            Create Tenant
-        </h1>
+            <a href="{{ route('tenant.index') }}" class="bg-gray-300 hover:bg-gray-400 text-gray-700 px-4 py-2 rounded-lg">
+                Back
+            </a>
 
-        <p class="text-gray-500 text-sm">
-            Fill in the information below to register a new tenant.
-        </p>
-
-    </div>
-
-    {{-- Validation Errors --}}
-    @if ($errors->any())
-
-        <div class="mb-5 rounded-lg border border-red-300 bg-red-50 p-4">
-
-            <h3 class="font-semibold text-red-700 mb-2">
-                Please fix the following errors:
-            </h3>
-
-            <ul class="list-disc list-inside text-red-600">
-
-                @foreach ($errors->all() as $error)
-
-                    <li>{{ $error }}</li>
-
-                @endforeach
-
-            </ul>
-
-        </div>
-
-    @endif
-
-    <div class="bg-white rounded-xl shadow">
+        </x-page-header>
 
         <form action="{{ route('tenant.store') }}" method="POST">
 
             @csrf
 
-            <div class="p-6 grid grid-cols-1 md:grid-cols-2 gap-6">
+            {{-- ============================= --}}
+            {{-- Tenant Information --}}
+            {{-- ============================= --}}
 
-                {{-- Tenant Code --}}
-                <div>
+            <div class="bg-white rounded-xl shadow-md p-6 mb-8">
 
-                    <label class="block mb-2 font-medium">
-                        Tenant Code <span class="text-red-500">*</span>
-                    </label>
+                <div class="border-b pb-4 mb-6">
 
-                    <input
-                        type="text"
-                        name="tenant_code"
-                        value="{{ old('tenant_code') }}"
-                        class="w-full border rounded-lg px-4 py-2 focus:ring focus:ring-blue-200"
-                    >
+                    <h2 class="text-xl font-semibold">
+                        👤 Tenant Information
+                    </h2>
 
-                    @error('tenant_code')
-
-                        <small class="text-red-500">
-                            {{ $message }}
-                        </small>
-
-                    @enderror
+                    <p class="text-gray-500 text-sm">
+                        Fill tenant identity information.
+                    </p>
 
                 </div>
 
-                {{-- Name --}}
-                <div>
+                <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
 
-                    <label class="block mb-2 font-medium">
-                        Full Name <span class="text-red-500">*</span>
-                    </label>
+                    {{-- Tenant Code --}}
+                    <div>
 
-                    <input
-                        type="text"
-                        name="name"
-                        value="{{ old('name') }}"
-                        class="w-full border rounded-lg px-4 py-2 focus:ring focus:ring-blue-200"
-                    >
+                        <label class="block mb-2 font-medium">
+                            Tenant Code
+                        </label>
 
-                    @error('name')
+                        <input type="text" readonly name="tenant_code" value="{{ $tenantCode }}" class="w-full rounded-lg border border-gray-300 bg-gray-50 px-3 py-2
+                                    focus:border-blue-500 focus:ring-2 focus:ring-blue-200
+                                    focus:bg-white transition">
 
-                        <small class="text-red-500">
-                            {{ $message }}
-                        </small>
+                        @error('tenant_code')
+                            <p class="text-red-500 text-sm mt-1">
+                                {{ $message }}
+                            </p>
+                        @enderror
 
-                    @enderror
+                    </div>
 
-                </div>
+                    {{-- Tenant Name --}}
+                    <div>
 
-                {{-- NIK --}}
-                <div>
+                        <label class="block mb-2 font-medium">
+                            Tenant Name
+                        </label>
 
-                    <label class="block mb-2 font-medium">
-                        NIK <span class="text-red-500">*</span>
-                    </label>
+                        <input type="text" name="name" value="{{ old('name') }}" class="w-full rounded-lg border border-gray-300 bg-gray-50 px-3 py-2
+                                    focus:border-blue-500 focus:ring-2 focus:ring-blue-200
+                                    focus:bg-white transition">
 
-                    <input
-                        type="text"
-                        name="nik"
-                        value="{{ old('nik') }}"
-                        class="w-full border rounded-lg px-4 py-2 focus:ring focus:ring-blue-200"
-                    >
+                        @error('name')
+                            <p class="text-red-500 text-sm mt-1">
+                                {{ $message }}
+                            </p>
+                        @enderror
 
-                    @error('nik')
+                    </div>
 
-                        <small class="text-red-500">
-                            {{ $message }}
-                        </small>
+                    {{-- NIK --}}
+                    <div>
 
-                    @enderror
+                        <label class="block mb-2 font-medium">
+                            NIK
+                        </label>
 
-                </div>
+                        <input type="numeric" maxlength="16" name="nik" value="{{ old('nik') }}" class="w-full rounded-lg border border-gray-300 bg-gray-50 px-3 py-2
+                                    focus:border-blue-500 focus:ring-2 focus:ring-blue-200
+                                    focus:bg-white transition">
 
-                {{-- Phone --}}
-                <div>
+                        @error('nik')
+                            <p class="text-red-500 text-sm mt-1">
+                                {{ $message }}
+                            </p>
+                        @enderror
 
-                    <label class="block mb-2 font-medium">
-                        Phone Number
-                    </label>
+                    </div>
 
-                    <input
-                        type="text"
-                        name="phone"
-                        value="{{ old('phone') }}"
-                        class="w-full border rounded-lg px-4 py-2 focus:ring focus:ring-blue-200"
-                    >
+                    {{-- Phone --}}
+                    <div>
+                        <label class="block mb-2 font-medium text-gray-700">
+                            Phone
+                        </label>
+                        <div class="flex rounded-lg shadow-sm">
+                            <!-- Country Code Prefix -->
+                            <span
+                                class="inline-flex items-center px-4 rounded-l-lg border border-r-0 border-gray-300 bg-gray-100 text-gray-600 font-medium">
+                                +62
+                            </span>
 
-                </div>
+                            <!-- Phone Input Box -->
+                            <input type="tel" inputmode="numeric" name="phone" value="{{ old('phone') }}"
+                                class="block w-full min-w-0 flex-1 rounded-none rounded-r-lg border border-gray-300 bg-gray-50 px-3 py-2 text-gray-900 focus:border-blue-500 focus:ring-2 focus:ring-blue-200 focus:bg-white transition outline-none"
+                                placeholder="812345678">
+                        </div>
+                    </div>
 
-                {{-- Email --}}
-                <div>
+                    {{-- Email --}}
+                    <div>
 
-                    <label class="block mb-2 font-medium">
-                        Email
-                    </label>
+                        <label class="block mb-2 font-medium">
+                            Email
+                        </label>
 
-                    <input
-                        type="email"
-                        name="email"
-                        value="{{ old('email') }}"
-                        class="w-full border rounded-lg px-4 py-2 focus:ring focus:ring-blue-200"
-                    >
+                        <input type="email" name="email" value="{{ old('email') }}" class="w-full rounded-lg border border-gray-300 bg-gray-50 px-3 py-2
+                                    focus:border-blue-500 focus:ring-2 focus:ring-blue-200
+                                    focus:bg-white transition">
 
-                </div>
+                    </div>
 
-                {{-- NPWP --}}
-                <div>
+                    {{-- NPWP --}}
+                    <div>
 
-                    <label class="block mb-2 font-medium">
-                        NPWP
-                    </label>
+                        <label class="block mb-2 font-medium">
+                            NPWP
+                        </label>
 
-                    <input
-                        type="text"
-                        name="npwp"
-                        value="{{ old('npwp') }}"
-                        class="w-full border rounded-lg px-4 py-2 focus:ring focus:ring-blue-200"
-                    >
+                        <input type="text" name="npwp" value="{{ old('npwp') }}" class="w-full rounded-lg border border-gray-300 bg-gray-50 px-3 py-2
+                                    focus:border-blue-500 focus:ring-2 focus:ring-blue-200
+                                    focus:bg-white transition">
 
-                </div>
-
-                {{-- Emergency Contact --}}
-                <div class="md:col-span-2">
-
-                    <label class="block mb-2 font-medium">
-                        Emergency Contact
-                    </label>
-
-                    <input
-                        type="text"
-                        name="emergency_contact"
-                        value="{{ old('emergency_contact') }}"
-                        class="w-full border rounded-lg px-4 py-2 focus:ring focus:ring-blue-200"
-                    >
+                    </div>
 
                 </div>
 
                 {{-- Address --}}
-                <div class="md:col-span-2">
+                <div class="mt-6">
 
                     <label class="block mb-2 font-medium">
                         Address
                     </label>
 
-                    <textarea
-                        name="address"
-                        rows="4"
-                        class="w-full border rounded-lg px-4 py-2 focus:ring focus:ring-blue-200"
-                    >{{ old('address') }}</textarea>
+                    <textarea name="address" rows="3" class="w-full rounded-lg border border-gray-300 bg-gray-50 px-3 py-2
+                                    focus:border-blue-500 focus:ring-2 focus:ring-blue-200
+                                    focus:bg-white transition">{{ old('address') }}</textarea>
+
+                </div>
+
+                {{-- Emergency Contact --}}
+                <div class="mt-6">
+
+                    <label class="block mb-2 font-medium">
+                        Emergency Contact
+                    </label>
+
+                    <input type="text" name="emergency_contact" value="{{ old('emergency_contact') }}" class="w-full rounded-lg border border-gray-300 bg-gray-50 px-3 py-2
+                                    focus:border-blue-500 focus:ring-2 focus:ring-blue-200
+                                    focus:bg-white transition">
 
                 </div>
 
                 {{-- Notes --}}
-                <div class="md:col-span-2">
+                <div class="mt-6">
 
                     <label class="block mb-2 font-medium">
                         Notes
                     </label>
 
-                    <textarea
-                        name="notes"
-                        rows="4"
-                        class="w-full border rounded-lg px-4 py-2 focus:ring focus:ring-blue-200"
-                    >{{ old('notes') }}</textarea>
+                    <textarea name="notes" rows="3" class="w-full rounded-lg border border-gray-300 bg-gray-50 px-3 py-2
+                                    focus:border-blue-500 focus:ring-2 focus:ring-blue-200
+                                    focus:bg-white transition">{{ old('notes') }}</textarea>
 
                 </div>
 
             </div>
 
-            {{-- Footer --}}
-            <div class="border-t bg-gray-50 px-6 py-4 flex justify-end gap-3">
+            {{-- ============================= --}}
+            {{-- Rental Information --}}
+            {{-- ============================= --}}
 
-                <a
-                    href="{{ route('tenant.index') }}"
-                    class="px-5 py-2 rounded-lg border hover:bg-gray-100"
-                >
+            <div class="bg-white rounded-xl shadow-md p-6 mb-8">
+
+                <div class="border-b pb-4 mb-6">
+
+                    <h2 class="text-xl font-semibold">
+                        🏠 Rental Information
+                    </h2>
+
+                    <p class="text-gray-500 text-sm">
+                        Fill rental contract.
+                    </p>
+
+                </div>
+
+                <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+
+                    {{-- Asset --}}
+                    <div>
+
+                        <label class="block mb-2 font-medium">
+                            Asset
+                        </label>
+
+                        <select name="asset_id" class="w-full rounded-lg border border-gray-300 bg-gray-50 px-3 py-2
+                                    focus:border-blue-500 focus:ring-2 focus:ring-blue-200
+                                    focus:bg-white transition">
+
+                            <option value="">
+                                -- Select Asset --
+                            </option>
+
+                            @foreach($assets as $asset)
+
+                                <option value="{{ $asset->id }}" {{ old('asset_id') == $asset->id ? 'selected' : '' }}>
+
+                                    {{ $asset->asset_code }}
+                                    -
+                                    {{ $asset->asset_name }}
+
+                                </option>
+
+                            @endforeach
+
+                        </select>
+
+                        @error('asset_id')
+                            <p class="text-red-500 text-sm mt-1">
+                                {{ $message }}
+                            </p>
+                        @enderror
+
+                    </div>
+
+                    {{-- Billing Cycle --}}
+                    <div>
+
+                        <label class="block mb-2 font-medium">
+                            Billing Cycle
+                        </label>
+
+                        <select name="billing_cycle" class="w-full rounded-lg border border-gray-300 bg-gray-50 px-3 py-2
+                                    focus:border-blue-500 focus:ring-2 focus:ring-blue-200
+                                    focus:bg-white transition">
+
+                            <option value="Weekly">Weekly</option>
+                            <option value="Monthly">Monthly</option>
+                            <option value="Yearly">Yearly</option>
+
+                        </select>
+
+                    </div>
+
+                    {{-- Contract Number --}}
+                    <div>
+
+                        <label class="block mb-2 font-medium">
+                            Contract Number
+                        </label>
+
+                        <input type="text" readonly name="contract_number" value="{{ $contract }}" class="w-full rounded-lg border border-gray-300 bg-gray-50 px-3 py-2
+                                    focus:border-blue-500 focus:ring-2 focus:ring-blue-200
+                                    focus:bg-white transition">
+
+                    </div>
+
+                    {{-- Rental Price --}}
+                    <div>
+                        <label class="block mb-2 font-medium text-gray-700">
+                            Rental Price
+                        </label>
+                        <div class="flex rounded-lg shadow-sm">
+                            <!-- Currency Prefix -->
+                            <span
+                                class="inline-flex items-center px-4 rounded-l-lg border border-r-0 border-gray-300 bg-gray-100 text-gray-600 font-medium">
+                                Rp
+                            </span>
+
+                            <!-- Price Input Box -->
+                            <input type="number" name="price" value="{{ old('price') }}"
+                                class="block w-full min-w-0 flex-1 rounded-none rounded-r-lg border border-gray-300 bg-gray-50 px-3 py-2 text-gray-900 focus:border-blue-500 focus:ring-2 focus:ring-blue-200 focus:bg-white transition outline-none"
+                                placeholder="0">
+                        </div>
+                    </div>
+
+                    {{-- Start Date --}}
+                    <div>
+
+                        <label class="block mb-2 font-medium">
+                            Start Date
+                        </label>
+
+                        <input type="date" name="start_date" value="{{ old('start_date') }}" class="w-full rounded-lg border border-gray-300 bg-gray-50 px-3 py-2
+                                    focus:border-blue-500 focus:ring-2 focus:ring-blue-200
+                                    focus:bg-white transition">
+
+                    </div>
+
+                    {{-- End Date --}}
+                    <div>
+
+                        <label class="block mb-2 font-medium">
+                            End Date
+                        </label>
+
+                        <input type="date" name="end_date" value="{{ old('end_date') }}" class="w-full rounded-lg border border-gray-300 bg-gray-50 px-3 py-2
+                                    focus:border-blue-500 focus:ring-2 focus:ring-blue-200
+                                    focus:bg-white transition">
+
+                    </div>
+
+                    {{-- Deposit --}}
+                    <div>
+                        <label class="block mb-2 font-medium text-gray-700">
+                            Deposit
+                        </label>
+                        <div class="flex rounded-lg shadow-sm">
+                            <!-- Currency Prefix -->
+                            <span
+                                class="inline-flex items-center px-4 rounded-l-lg border border-r-0 border-gray-300 bg-gray-100 text-gray-600 font-medium">
+                                Rp
+                            </span>
+
+                            <!-- Price Input Box -->
+                            <input type="number" name="price" value="{{ old('deposit') }}"
+                                class="block w-full min-w-0 flex-1 rounded-none rounded-r-lg border border-gray-300 bg-gray-50 px-3 py-2 text-gray-900 focus:border-blue-500 focus:ring-2 focus:ring-blue-200 focus:bg-white transition outline-none"
+                                placeholder="0">
+                        </div>
+                    </div>
+
+                </div>
+
+            </div>
+
+            {{-- Buttons --}}
+            <div class="flex justify-end gap-3">
+
+                <a href="{{ route('tenant.index') }}"
+                    class="bg-gray-300 hover:bg-gray-400 text-gray-700 px-5 py-2 rounded-lg">
 
                     Cancel
 
                 </a>
 
-                <button
-                    type="submit"
-                    class="bg-blue-600 hover:bg-blue-700 text-white px-6 py-2 rounded-lg shadow"
-                >
+                <button type="submit" class="bg-blue-600 hover:bg-blue-700 text-white px-5 py-2 rounded-lg">
 
-                    Save Tenant
+                    Save Rental
 
                 </button>
 
@@ -242,7 +359,5 @@
         </form>
 
     </div>
-
-</div>
 
 @endsection
