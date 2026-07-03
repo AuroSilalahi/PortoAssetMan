@@ -20,7 +20,7 @@ class UpdateTenantRequest extends FormRequest
                 'required',
                 'string',
                 'max:30',
-                Rule::unique('m_tenant')
+                Rule::unique('m_penyewa')
                     ->ignore($this->tenant)
             ],
 
@@ -29,7 +29,7 @@ class UpdateTenantRequest extends FormRequest
                 'required',
                 'string',
                 'max:20',
-                Rule::unique('m_tenant')->ignore($this->tenant),
+                Rule::unique('m_penyewa')->ignore($this->tenant),
             ],
             'phone' => 'nullable|string',
             'email' => 'nullable|email',

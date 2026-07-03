@@ -35,6 +35,67 @@
                 </div>
 
                 <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+                    <div class="col-span-full">
+
+    <label class="inline-flex items-center gap-2">
+
+        <input
+            type="checkbox"
+            id="use_existing_tenant"
+            name="use_existing_tenant"
+            value="1"
+            {{ old('use_existing_tenant') ? 'checked' : '' }}>
+
+        <span class="font-medium">
+            Use Existing Tenant
+        </span>
+
+    </label>
+
+</div>
+<div
+    id="existing-tenant-wrapper"
+    class="col-span-full hidden">
+
+    <label class="block mb-2 font-medium">
+        Existing Tenant
+    </label>
+
+    <select
+        id="existing_tenant"
+        name="existing_tenant_id"
+        class="w-full rounded-lg border border-gray-300 px-3 py-2">
+
+        <option value="">
+            -- Select Existing Tenant --
+        </option>
+
+        @foreach($tenants as $tenant)
+
+            <option
+                value="{{ $tenant->id }}"
+
+                data-code="{{ $tenant->tenant_code }}"
+                data-name="{{ $tenant->name }}"
+                data-nik="{{ $tenant->nik }}"
+                data-phone="{{ $tenant->phone }}"
+                data-email="{{ $tenant->email }}"
+                data-address="{{ $tenant->address }}"
+                data-npwp="{{ $tenant->npwp }}"
+                data-emergency="{{ $tenant->emergency_contact }}"
+                data-notes="{{ $tenant->notes }}">
+
+                {{ $tenant->tenant_code }}
+                -
+                {{ $tenant->name }}
+
+            </option>
+
+        @endforeach
+
+    </select>
+
+</div>
 
                     {{-- Tenant Code --}}
                     <div>
@@ -44,8 +105,8 @@
                         </label>
 
                         <input type="text" readonly name="tenant_code" value="{{ $tenantCode }}" class="w-full rounded-lg border border-gray-300 bg-gray-50 px-3 py-2
-                                    focus:border-blue-500 focus:ring-2 focus:ring-blue-200
-                                    focus:bg-white transition">
+                                                focus:border-blue-500 focus:ring-2 focus:ring-blue-200
+                                                focus:bg-white transition">
 
                         @error('tenant_code')
                             <p class="text-red-500 text-sm mt-1">
@@ -63,8 +124,8 @@
                         </label>
 
                         <input type="text" name="name" value="{{ old('name') }}" class="w-full rounded-lg border border-gray-300 bg-gray-50 px-3 py-2
-                                    focus:border-blue-500 focus:ring-2 focus:ring-blue-200
-                                    focus:bg-white transition">
+                                                focus:border-blue-500 focus:ring-2 focus:ring-blue-200
+                                                focus:bg-white transition">
 
                         @error('name')
                             <p class="text-red-500 text-sm mt-1">
@@ -81,9 +142,9 @@
                             NIK
                         </label>
 
-                        <input type="numeric" maxlength="16" name="nik" value="{{ old('nik') }}" class="w-full rounded-lg border border-gray-300 bg-gray-50 px-3 py-2
-                                    focus:border-blue-500 focus:ring-2 focus:ring-blue-200
-                                    focus:bg-white transition">
+                        <input type="tel" inputmode="numeric" maxlength="16" name="nik" value="{{ old('nik') }}" class="w-full rounded-lg border border-gray-300 bg-gray-50 px-3 py-2
+                                                focus:border-blue-500 focus:ring-2 focus:ring-blue-200
+                                                focus:bg-white transition">
 
                         @error('nik')
                             <p class="text-red-500 text-sm mt-1">
@@ -106,7 +167,7 @@
                             </span>
 
                             <!-- Phone Input Box -->
-                            <input type="tel" inputmode="numeric" name="phone" value="{{ old('phone') }}"
+                            <input type="tel" inputmode="numeric" maxlength="13" name="phone" value="{{ old('phone') }}"
                                 class="block w-full min-w-0 flex-1 rounded-none rounded-r-lg border border-gray-300 bg-gray-50 px-3 py-2 text-gray-900 focus:border-blue-500 focus:ring-2 focus:ring-blue-200 focus:bg-white transition outline-none"
                                 placeholder="812345678">
                         </div>
@@ -120,8 +181,8 @@
                         </label>
 
                         <input type="email" name="email" value="{{ old('email') }}" class="w-full rounded-lg border border-gray-300 bg-gray-50 px-3 py-2
-                                    focus:border-blue-500 focus:ring-2 focus:ring-blue-200
-                                    focus:bg-white transition">
+                                                focus:border-blue-500 focus:ring-2 focus:ring-blue-200
+                                                focus:bg-white transition">
 
                     </div>
 
@@ -132,9 +193,9 @@
                             NPWP
                         </label>
 
-                        <input type="text" name="npwp" value="{{ old('npwp') }}" class="w-full rounded-lg border border-gray-300 bg-gray-50 px-3 py-2
-                                    focus:border-blue-500 focus:ring-2 focus:ring-blue-200
-                                    focus:bg-white transition">
+                        <input type="text" maxlength="16" name="npwp" value="{{ old('npwp') }}" class="w-full rounded-lg border border-gray-300 bg-gray-50 px-3 py-2
+                                                focus:border-blue-500 focus:ring-2 focus:ring-blue-200
+                                                focus:bg-white transition">
 
                     </div>
 
@@ -148,8 +209,8 @@
                     </label>
 
                     <textarea name="address" rows="3" class="w-full rounded-lg border border-gray-300 bg-gray-50 px-3 py-2
-                                    focus:border-blue-500 focus:ring-2 focus:ring-blue-200
-                                    focus:bg-white transition">{{ old('address') }}</textarea>
+                                                focus:border-blue-500 focus:ring-2 focus:ring-blue-200
+                                                focus:bg-white transition">{{ old('address') }}</textarea>
 
                 </div>
 
@@ -161,8 +222,8 @@
                     </label>
 
                     <input type="text" name="emergency_contact" value="{{ old('emergency_contact') }}" class="w-full rounded-lg border border-gray-300 bg-gray-50 px-3 py-2
-                                    focus:border-blue-500 focus:ring-2 focus:ring-blue-200
-                                    focus:bg-white transition">
+                                                focus:border-blue-500 focus:ring-2 focus:ring-blue-200
+                                                focus:bg-white transition">
 
                 </div>
 
@@ -174,8 +235,8 @@
                     </label>
 
                     <textarea name="notes" rows="3" class="w-full rounded-lg border border-gray-300 bg-gray-50 px-3 py-2
-                                    focus:border-blue-500 focus:ring-2 focus:ring-blue-200
-                                    focus:bg-white transition">{{ old('notes') }}</textarea>
+                                                focus:border-blue-500 focus:ring-2 focus:ring-blue-200
+                                                focus:bg-white transition">{{ old('notes') }}</textarea>
 
                 </div>
 
@@ -209,8 +270,8 @@
                         </label>
 
                         <select name="asset_id" class="w-full rounded-lg border border-gray-300 bg-gray-50 px-3 py-2
-                                    focus:border-blue-500 focus:ring-2 focus:ring-blue-200
-                                    focus:bg-white transition">
+                                                focus:border-blue-500 focus:ring-2 focus:ring-blue-200
+                                                focus:bg-white transition">
 
                             <option value="">
                                 -- Select Asset --
@@ -245,9 +306,9 @@
                             Billing Cycle
                         </label>
 
-                        <select name="billing_cycle" class="w-full rounded-lg border border-gray-300 bg-gray-50 px-3 py-2
-                                    focus:border-blue-500 focus:ring-2 focus:ring-blue-200
-                                    focus:bg-white transition">
+                        <select name="billing_cycle" id="billing_cycle" class="w-full rounded-lg border border-gray-300 bg-gray-50 px-3 py-2
+                                                focus:border-blue-500 focus:ring-2 focus:ring-blue-200
+                                                focus:bg-white transition">
 
                             <option value="Weekly">Weekly</option>
                             <option value="Monthly">Monthly</option>
@@ -265,8 +326,8 @@
                         </label>
 
                         <input type="text" readonly name="contract_number" value="{{ $contract }}" class="w-full rounded-lg border border-gray-300 bg-gray-50 px-3 py-2
-                                    focus:border-blue-500 focus:ring-2 focus:ring-blue-200
-                                    focus:bg-white transition">
+                                                focus:border-blue-500 focus:ring-2 focus:ring-blue-200
+                                                focus:bg-white transition">
 
                     </div>
 
@@ -275,17 +336,18 @@
                         <label class="block mb-2 font-medium text-gray-700">
                             Rental Price
                         </label>
+
                         <div class="flex rounded-lg shadow-sm">
-                            <!-- Currency Prefix -->
+
                             <span
                                 class="inline-flex items-center px-4 rounded-l-lg border border-r-0 border-gray-300 bg-gray-100 text-gray-600 font-medium">
                                 Rp
                             </span>
 
-                            <!-- Price Input Box -->
-                            <input type="number" name="price" value="{{ old('price') }}"
-                                class="block w-full min-w-0 flex-1 rounded-none rounded-r-lg border border-gray-300 bg-gray-50 px-3 py-2 text-gray-900 focus:border-blue-500 focus:ring-2 focus:ring-blue-200 focus:bg-white transition outline-none"
-                                placeholder="0">
+                            <input id="price" type="text" name="price" value="{{ old('price') }}" inputmode="numeric"
+                                autocomplete="off" class="block w-full rounded-r-lg border border-gray-300 bg-gray-50 px-3 py-2
+                        focus:border-blue-500 focus:ring-2 focus:ring-blue-200 focus:bg-white transition" placeholder="0">
+
                         </div>
                     </div>
 
@@ -296,9 +358,9 @@
                             Start Date
                         </label>
 
-                        <input type="date" name="start_date" value="{{ old('start_date') }}" class="w-full rounded-lg border border-gray-300 bg-gray-50 px-3 py-2
-                                    focus:border-blue-500 focus:ring-2 focus:ring-blue-200
-                                    focus:bg-white transition">
+                        <input type="date" id="start_date" name="start_date" value="{{ old('start_date') }}" class="w-full rounded-lg border border-gray-300 bg-gray-50 px-3 py-2
+                                                focus:border-blue-500 focus:ring-2 focus:ring-blue-200
+                                                focus:bg-white transition">
 
                     </div>
 
@@ -309,9 +371,9 @@
                             End Date
                         </label>
 
-                        <input type="date" name="end_date" value="{{ old('end_date') }}" class="w-full rounded-lg border border-gray-300 bg-gray-50 px-3 py-2
-                                    focus:border-blue-500 focus:ring-2 focus:ring-blue-200
-                                    focus:bg-white transition">
+                        <input type="date" id="end_date" name="end_date" value="{{ old('end_date') }}" readonly class="w-full rounded-lg border border-gray-300 bg-gray-50 px-3 py-2
+                                                focus:border-blue-500 focus:ring-2 focus:ring-blue-200
+                                                focus:bg-white transition">
 
                     </div>
 
@@ -320,17 +382,18 @@
                         <label class="block mb-2 font-medium text-gray-700">
                             Deposit
                         </label>
+
                         <div class="flex rounded-lg shadow-sm">
-                            <!-- Currency Prefix -->
+
                             <span
                                 class="inline-flex items-center px-4 rounded-l-lg border border-r-0 border-gray-300 bg-gray-100 text-gray-600 font-medium">
                                 Rp
                             </span>
 
-                            <!-- Price Input Box -->
-                            <input type="number" name="price" value="{{ old('deposit') }}"
-                                class="block w-full min-w-0 flex-1 rounded-none rounded-r-lg border border-gray-300 bg-gray-50 px-3 py-2 text-gray-900 focus:border-blue-500 focus:ring-2 focus:ring-blue-200 focus:bg-white transition outline-none"
-                                placeholder="0">
+                            <input id="deposit" type="text" name="deposit" value="{{ old('deposit') }}" inputmode="numeric"
+                                autocomplete="off" class="block w-full rounded-r-lg border border-gray-300 bg-gray-50 px-3 py-2
+                        focus:border-blue-500 focus:ring-2 focus:ring-blue-200 focus:bg-white transition" placeholder="0">
+
                         </div>
                     </div>
 
@@ -359,5 +422,70 @@
         </form>
 
     </div>
+
+    @push('scripts')
+        <script>
+            document.addEventListener('DOMContentLoaded', function () {
+                const billing = document.getElementById('billing_cycle');
+                const start = document.getElementById('start_date');
+                const end = document.getElementById('end_date');
+                const price = document.getElementById('price');
+                const deposit = document.getElementById('deposit');
+
+                // --- Currency Logic ---
+                function formatRupiah(e) {
+                    let value = e.target.value.replace(/\D/g, '');
+                    e.target.value = value ? Number(value).toLocaleString('id-ID') : '';
+                }
+
+                price.addEventListener('input', formatRupiah);
+                deposit.addEventListener('input', formatRupiah);
+
+                // --- Date Logic ---
+                function calculateEndDate() {
+                    if (!start.value || !billing.value) return;
+
+                    let date = new Date(start.value);
+
+                    switch (billing.value) {
+                        case 'Weekly': date.setDate(date.getDate() + 7); break;
+                        case 'Monthly': date.setMonth(date.getMonth() + 1); break;
+                        case 'Yearly': date.setFullYear(date.getFullYear() + 1); break;
+                    }
+
+                    // Convert to YYYY-MM-DD for the date input UI
+                    end.value = date.toISOString().split('T')[0];
+                    console.log("New End Date calculated:", end.value);
+                }
+
+                billing.addEventListener('change', calculateEndDate);
+                start.addEventListener('change', calculateEndDate);
+            });
+
+            const checkbox = document.getElementById('use_existing_tenant');
+const existingWrapper = document.getElementById('existing-tenant-wrapper');
+const newTenantForm = document.getElementById('new-tenant-form');
+
+function toggleTenantMode() {
+
+    if (checkbox.checked) {
+
+        existingWrapper.classList.remove('hidden');
+        newTenantForm.classList.add('hidden');
+
+    } else {
+
+        existingWrapper.classList.add('hidden');
+        newTenantForm.classList.remove('hidden');
+
+    }
+
+}
+
+checkbox.addEventListener('change', toggleTenantMode);
+
+toggleTenantMode();
+        </script>
+    @endpush
 
 @endsection

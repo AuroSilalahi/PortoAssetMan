@@ -20,7 +20,7 @@ return new class extends Migration {
                 ->restrictOnDelete();
 
             $table->foreignId('tenant_id')
-                ->constrained('m_tenant')
+                ->constrained('m_penyewa')
                 ->cascadeOnUpdate()
                 ->restrictOnDelete();
 

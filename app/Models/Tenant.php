@@ -11,7 +11,7 @@ class Tenant extends Model
     use HasFactory;
     use SoftDeletes;
 
-    protected $table = "m_tenant";
+    protected $table = "m_penyewa";
 
     protected $fillable = [
         "tenant_code",

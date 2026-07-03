@@ -15,7 +15,7 @@ class UserSeeder extends Seeder
     {
         User::create([
             'name' => 'Super Admin',
-            'email' => 'ifs18051.aurosilalahi@gmail.com',
+            'email' => 'Loading@example.com',
             'password' => 'Loader01==',
             'role' => User::ROLE_ADMIN,
             'status' => 'active',

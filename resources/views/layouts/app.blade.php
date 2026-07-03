@@ -14,6 +14,7 @@
 </head>
 
 <body x-data="{ sidebarOpen: true }" class="bg-slate-100">
+    @stack('scripts')
     <div class="flex h-screen">
 
         @include('partials.sidebar')
