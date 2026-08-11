@@ -15,23 +15,22 @@ class UpdateAssetRequest extends FormRequest
     public function rules(): array
     {
         return [
-
             'asset_code' => [
                 'required',
                 'string',
-                'max:30',
-                Rule::unique('m_asset')
-                    ->ignore($this->asset)
+                'max:50',
+                Rule::unique('m_aset', 'asset_code')->ignore($this->asset),
             ],
-
-            'asset_name'        => 'required|string|max:255',
-            'asset_cat_id' => 'required|exists:r_asset_cat,id',
-            'wilayah_id'        => 'required|exists:r_wilayah,id',
-            'address'           => 'required|string',
-            'status'            => 'required|string',
-            'notes'       => 'nullable|string',
-            'latitude'          => 'required|numeric',
-            'longitude'         => 'required|numeric',
+            'asset_name' => 'required|string|max:150',
+            'asset_cat_id' => 'required|exists:r_asset_catg,id',
+            'wilayah_id' => 'required|exists:r_wilayah,id',
+            'address' => 'required|string',
+            'latitude' => 'nullable|numeric|between:-90,90',
+            'longitude' => 'nullable|numeric|between:-180,180',
+            'status' => 'required|in:Available,Occupied,Maintenance,Reserved',
+            'purchase_date' => 'nullable|date',
+            'acquisition_value' => 'nullable|numeric|min:0',
+            'notes' => 'nullable|string',
         ];
     }
 }

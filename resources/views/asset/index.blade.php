@@ -68,7 +68,11 @@
                                 {{ $asset->status }}
                             </td>
 
-                            <td class="p-3">
+                            <td class="p-3 space-x-3">
+
+                                <a href="{{ route('asset.show', $asset) }}" class="text-green-600">
+                                    View
+                                </a>
 
                                 <a href="{{ route('asset.edit', $asset) }}" class="text-blue-600">
                                     Edit

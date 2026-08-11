@@ -1,10 +1,13 @@
 <?php
 
+use App\Http\Controllers\AssetCategoryController;
+use App\Http\Controllers\AssetController;
+use App\Http\Controllers\Auth\AuthController;
+use App\Http\Controllers\DashboardController;
+use App\Http\Controllers\PaymentController;
+use App\Http\Controllers\RentalController;
 use App\Http\Controllers\TenantController;
 use Illuminate\Support\Facades\Route;
-use App\Http\Controllers\Auth\AuthController;
-use App\Http\Controllers\AssetController;
-use App\Http\Controllers\AssetCategoryController;
 
 // Route::get('/', function () {
 //     return view('welcome');
@@ -21,21 +24,25 @@ Route::middleware('guest')->group(function () {
 
 Route::middleware('auth')->group(function () {
 
-    Route::get('/dashboard', function () {
-        return view('dashboard');
-    })->name('dashboard');
+    Route::get(
+        '/dashboard',
+        [DashboardController::class, 'index']
+    )->name('dashboard');
 
     Route::resource('asset', AssetController::class);
     Route::resource('tenant', TenantController::class);
+    Route::resource('rental', RentalController::class)->except(['show']);
+    Route::resource('payment', PaymentController::class)->except(['show']);
 
     Route::middleware('admin')->group(function () {
         Route::resource('asset-category', AssetCategoryController::class);
     });
-
 
     Route::post('/logout', [AuthController::class, 'logout'])
         ->name('logout');
 
 });
 
-Route::redirect('/', '/login');
+Route::get('/', function () {
+    return redirect()->route('login');
+});

@@ -38,34 +38,29 @@
 
         </div>
 
-        <!-- <button @click="sidebarOpen = !sidebarOpen">
-            ☰
-
-        </button> -->
-
     </div>
 
     <!-- <nav class="mt-6 flex-1">
 
-        <a href="#" class="block px-5 py-3 hover:bg-slate-800">
+            <a href="#" class="block px-5 py-3 hover:bg-slate-800">
 
-            🏠
+                🏠
 
-            <span x-show="sidebarOpen">
+                <span x-show="sidebarOpen">
 
-                Dashboard
+                    Dashboard
 
-            </span>
+                </span>
 
-        </a>
+            </a>
 
-    </nav> -->
+        </nav> -->
     <nav class="mt-6 flex-1">
 
         @foreach($menu as $item)
 
             <a href="{{ route($item['route']) }}" class="flex items-center gap-3 px-5 py-3 hover:bg-slate-800
-                    {{ request()->routeIs($item['route']) ? 'bg-slate-800 border-r-4 border-blue-500' : '' }}">
+                                {{ request()->routeIs($item['route']) ? 'bg-slate-800 border-r-4 border-blue-500' : '' }}">
 
                 <span class="text-lg">
                     {{ $item['icon'] }}

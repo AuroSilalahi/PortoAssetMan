@@ -5,8 +5,8 @@ namespace App\Http\Controllers;
 use App\Http\Requests\Asset\StoreAssetRequest;
 use App\Http\Requests\Asset\UpdateAssetRequest;
 use App\Models\Asset;
-use App\Models\User;
 use App\Models\AssetCategory;
+use App\Models\User;
 use App\Models\Wilayah;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
@@ -25,9 +25,9 @@ class AssetController extends Controller
         // Search
         if ($request->filled('search')) {
             $query->where(function ($q) use ($request) {
-                $q->where('asset_code', 'like', '%' . $request->search . '%')
-                    ->orWhere('asset_name', 'like', '%' . $request->search . '%')
-                    ->orWhere('address', 'like', '%' . $request->search . '%');
+                $q->where('asset_code', 'like', '%'.$request->search.'%')
+                    ->orWhere('asset_name', 'like', '%'.$request->search.'%')
+                    ->orWhere('address', 'like', '%'.$request->search.'%');
             });
         }
 
@@ -88,7 +88,6 @@ class AssetController extends Controller
         $wilayah = Wilayah::all();
         $categories = AssetCategory::all();
 
-
         return view('asset.edit', compact('asset', 'wilayah', 'categories'));
     }
 
@@ -113,9 +112,7 @@ class AssetController extends Controller
     {
         $this->authorizeAsset($asset);
 
-        $asset->update([
-            'is_hidden' => 1
-        ]);
+        $asset->delete();
 
         return redirect()
             ->route('asset.index')

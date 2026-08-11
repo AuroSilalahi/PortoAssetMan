@@ -11,7 +11,7 @@
 
     <div class="flex items-center gap-4">
 
-        <div class="text-right">
+        <div class="text-right hidden md:block">
 
             <div>
 
@@ -27,8 +27,14 @@
 
         </div>
 
-        <div
-            class="w-10 h-10 rounded-full bg-blue-600 flex items-center justify-center text-white">
+        <form method="POST" action="{{ route('logout') }}">
+            @csrf
+            <button type="submit" class="rounded-xl bg-slate-100 px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-200">
+                Logout
+            </button>
+        </form>
+
+        <div class="w-10 h-10 rounded-full bg-blue-600 flex items-center justify-center text-white">
 
             {{ strtoupper(substr(auth()->user()->name,0,1)) }}
 

@@ -3,6 +3,7 @@
 namespace App\Http\Requests\Tenant;
 
 use Illuminate\Foundation\Http\FormRequest;
+use Illuminate\Validation\Rule;
 
 class StoreTenantRequest extends FormRequest
 {
@@ -14,6 +15,22 @@ class StoreTenantRequest extends FormRequest
     protected function prepareForValidation(): void
     {
         $this->merge([
+
+            /*
+            |--------------------------------------------------------------------------
+            | Checkbox
+            |--------------------------------------------------------------------------
+            */
+
+            'use_existing_tenant' => $this->boolean('use_existing_tenant'),
+            'receive_payment' => $this->boolean('receive_payment'),
+
+            /*
+            |--------------------------------------------------------------------------
+            | Currency
+            |--------------------------------------------------------------------------
+            */
+
             'price' => $this->price
                 ? str_replace('.', '', $this->price)
                 : null,
@@ -21,6 +38,11 @@ class StoreTenantRequest extends FormRequest
             'deposit' => $this->deposit
                 ? str_replace('.', '', $this->deposit)
                 : null,
+
+            'paid_amount' => $this->paid_amount
+                ? str_replace('.', '', $this->paid_amount)
+                : null,
+
         ]);
     }
 
@@ -30,27 +52,70 @@ class StoreTenantRequest extends FormRequest
 
             /*
             |--------------------------------------------------------------------------
-            | Tenant
+            | Existing Tenant
             |--------------------------------------------------------------------------
             */
 
-            // tenant_code is generated automatically
-            'name' => 'required|string|max:150',
+            'use_existing_tenant' => ['boolean'],
 
-            'nik' => 'required|digits:16|unique:m_penyewa,nik',
+            'existing_tenant_id' => [
+                'nullable',
+                'required_if:use_existing_tenant,true',
+                'exists:m_penyewa,id',
+            ],
 
-            'phone' => 'nullable|digits_between:9,13',
+            /*
+            |--------------------------------------------------------------------------
+            | New Tenant
+            |--------------------------------------------------------------------------
+            */
 
-            'email' => 'nullable|email|max:100',
+            'name' => [
+                'required_unless:use_existing_tenant,true',
+                'nullable',
+                'string',
+                'max:150',
+            ],
 
-            'address' => 'nullable|string',
+            'nik' => [
+                'required_unless:use_existing_tenant,true',
+                'nullable',
+                'digits:16',
+                Rule::unique('m_penyewa', 'nik'),
+            ],
 
-            'npwp' => 'nullable|string|max:30',
+            'phone' => [
+                'nullable',
+                'digits_between:9,13',
+            ],
 
-            'emergency_contact' => 'nullable|string|max:100',
+            'email' => [
+                'nullable',
+                'email',
+                'max:100',
+            ],
 
-            'notes' => 'nullable|string',
+            'address' => [
+                'nullable',
+                'string',
+            ],
 
+            'npwp' => [
+                'nullable',
+                'string',
+                'max:30',
+            ],
+
+            'emergency_contact' => [
+                'nullable',
+                'string',
+                'max:100',
+            ],
+
+            'notes' => [
+                'nullable',
+                'string',
+            ],
 
             /*
             |--------------------------------------------------------------------------
@@ -58,19 +123,68 @@ class StoreTenantRequest extends FormRequest
             |--------------------------------------------------------------------------
             */
 
-            'asset_id' => 'required|exists:m_aset,id',
+            'asset_id' => [
+                'required',
+                'exists:m_aset,id',
+            ],
 
-            // contract_number is generated automatically
+            'billing_cycle' => [
+                'required',
+                'in:Weekly,Monthly,Yearly',
+            ],
 
-            'billing_cycle' => 'required|in:Weekly,Monthly,Yearly',
+            'start_date' => [
+                'required',
+                'date',
+            ],
 
-            'start_date' => 'required|date',
+            'end_date' => [
+                'required',
+                'date',
+                'after:start_date',
+            ],
 
-            'end_date' => 'required|date|after:start_date',
+            'price' => [
+                'required',
+                'numeric',
+                'min:0',
+            ],
 
-            'price' => 'required|numeric|min:0',
+            'deposit' => [
+                'nullable',
+                'numeric',
+                'min:0',
+            ],
 
-            'deposit' => 'nullable|numeric|min:0',
+            /*
+            |--------------------------------------------------------------------------
+            | First Payment
+            |--------------------------------------------------------------------------
+            */
+
+            'receive_payment' => [
+                'boolean',
+            ],
+
+            'paid_amount' => [
+                'nullable',
+                'required_if:receive_payment,true',
+                'numeric',
+                'min:0',
+            ],
+
+            'payment_method' => [
+                'nullable',
+                'required_if:receive_payment,true',
+                'in:Cash,Transfer,QRIS,Virtual Account',
+            ],
+
+            'payment_proof' => [
+                'nullable',
+                'file',
+                'mimes:jpg,jpeg,png,pdf',
+                'max:2048',
+            ],
 
         ];
     }

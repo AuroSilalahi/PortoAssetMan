@@ -2,219 +2,133 @@
 
 @section('content')
 
-<div class="container mx-auto px-6 py-6">
+    <div class="container mx-auto px-6 py-6">
 
-    <div class="bg-white shadow rounded-lg">
+        <x-page-header title="Create Asset" description="Add a new asset with location, condition, and category details.">
+            <a href="{{ route('asset.index') }}" class="bg-gray-200 hover:bg-gray-300 text-slate-700 px-4 py-2 rounded-lg">
+                Back to Assets
+            </a>
+        </x-page-header>
 
-        <div class="p-6 border-b">
+        <div class="bg-white shadow rounded-xl overflow-hidden">
 
-            <h1 class="text-2xl font-bold">
-                Create Asset
-            </h1>
+            <form action="{{ route('asset.store') }}" method="POST">
 
+                @csrf
+
+                <div class="grid gap-6 md:grid-cols-2 p-6">
+
+                    <div class="bg-slate-50 rounded-3xl border border-slate-200 p-6">
+                        <h2 class="text-xl font-semibold text-slate-900 mb-4">Asset Details</h2>
+
+                        <div class="space-y-5">
+                            <div>
+                                <label class="block mb-2 text-sm font-medium text-slate-700">Asset Code</label>
+                                <input type="text" name="asset_code" value="{{ old('asset_code') }}"
+                                    class="w-full rounded-xl border border-slate-300 bg-white px-4 py-3 text-slate-900 focus:border-blue-500 focus:ring-2 focus:ring-blue-200 transition">
+                                @error('asset_code')
+                                    <p class="text-sm text-red-600 mt-2">{{ $message }}</p>
+                                @enderror
+                            </div>
+
+                            <div>
+                                <label class="block mb-2 text-sm font-medium text-slate-700">Asset Name</label>
+                                <input type="text" name="asset_name" value="{{ old('asset_name') }}"
+                                    class="w-full rounded-xl border border-slate-300 bg-white px-4 py-3 text-slate-900 focus:border-blue-500 focus:ring-2 focus:ring-blue-200 transition">
+                            </div>
+
+                            <div>
+                                <label class="block mb-2 text-sm font-medium text-slate-700">Category</label>
+                                <select name="asset_cat_id"
+                                    class="w-full rounded-xl border border-slate-300 bg-white px-4 py-3 text-slate-900 focus:border-blue-500 focus:ring-2 focus:ring-blue-200 transition">
+                                    <option value="">Select Category</option>
+                                    @foreach($categories as $category)
+                                        <option value="{{ $category->id }}" {{ old('asset_cat_id') == $category->id ? 'selected' : '' }}>
+                                            {{ $category->name }}
+                                        </option>
+                                    @endforeach
+                                </select>
+                            </div>
+
+                            <div>
+                                <label class="block mb-2 text-sm font-medium text-slate-700">Status</label>
+                                <select name="status"
+                                    class="w-full rounded-xl border border-slate-300 bg-white px-4 py-3 text-slate-900 focus:border-blue-500 focus:ring-2 focus:ring-blue-200 transition">
+                                    <option {{ old('status') === 'Available' ? 'selected' : '' }}>Available</option>
+                                    <option {{ old('status') === 'Occupied' ? 'selected' : '' }}>Occupied</option>
+                                    <option {{ old('status') === 'Maintenance' ? 'selected' : '' }}>Maintenance</option>
+                                    <option {{ old('status') === 'Reserved' ? 'selected' : '' }}>Reserved</option>
+                                </select>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="bg-slate-50 rounded-3xl border border-slate-200 p-6">
+                        <h2 class="text-xl font-semibold text-slate-900 mb-4">Location & Notes</h2>
+
+                        <div class="space-y-5">
+                            <div>
+                                <label class="block mb-2 text-sm font-medium text-slate-700">Wilayah</label>
+                                <select name="wilayah_id"
+                                    class="w-full rounded-xl border border-slate-300 bg-white px-4 py-3 text-slate-900 focus:border-blue-500 focus:ring-2 focus:ring-blue-200 transition">
+                                    @foreach($wilayah as $item)
+                                        <option value="{{ $item->id }}" {{ old('wilayah_id') == $item->id ? 'selected' : '' }}>
+                                            {{ $item->nama }}
+                                        </option>
+                                    @endforeach
+                                </select>
+                            </div>
+
+                            <div>
+                                <label class="block mb-2 text-sm font-medium text-slate-700">Address</label>
+                                <textarea name="address" rows="3"
+                                    class="w-full rounded-xl border border-slate-300 bg-white px-4 py-3 text-slate-900 focus:border-blue-500 focus:ring-2 focus:ring-blue-200 transition">{{ old('address') }}</textarea>
+                            </div>
+
+                            <div class="grid gap-5 md:grid-cols-2">
+                                <div>
+                                    <label class="block mb-2 text-sm font-medium text-slate-700">Latitude</label>
+                                    <input type="text" name="latitude" value="{{ old('latitude') }}"
+                                        class="w-full rounded-xl border border-slate-300 bg-white px-4 py-3 text-slate-900 focus:border-blue-500 focus:ring-2 focus:ring-blue-200 transition">
+                                </div>
+                                <div>
+                                    <label class="block mb-2 text-sm font-medium text-slate-700">Longitude</label>
+                                    <input type="text" name="longitude" value="{{ old('longitude') }}"
+                                        class="w-full rounded-xl border border-slate-300 bg-white px-4 py-3 text-slate-900 focus:border-blue-500 focus:ring-2 focus:ring-blue-200 transition">
+                                </div>
+                            </div>
+
+                            <div>
+                                <label class="block mb-2 text-sm font-medium text-slate-700">Purchase Date</label>
+                                <input type="date" name="purchase_date" value="{{ old('purchase_date') }}"
+                                    class="w-full rounded-xl border border-slate-300 bg-white px-4 py-3 text-slate-900 focus:border-blue-500 focus:ring-2 focus:ring-blue-200 transition">
+                            </div>
+
+                            <div>
+                                <label class="block mb-2 text-sm font-medium text-slate-700">Acquisition Value</label>
+                                <input type="number" step="0.01" name="acquisition_value" value="{{ old('acquisition_value') }}"
+                                    class="w-full rounded-xl border border-slate-300 bg-white px-4 py-3 text-slate-900 focus:border-blue-500 focus:ring-2 focus:ring-blue-200 transition">
+                            </div>
+
+                            <div>
+                                <label class="block mb-2 text-sm font-medium text-slate-700">Notes</label>
+                                <textarea name="notes" rows="4"
+                                    class="w-full rounded-xl border border-slate-300 bg-white px-4 py-3 text-slate-900 focus:border-blue-500 focus:ring-2 focus:ring-blue-200 transition">{{ old('notes') }}</textarea>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="border-t border-slate-200 bg-slate-50 px-6 py-5 flex flex-col gap-3 md:flex-row md:justify-end md:items-center">
+                    <a href="{{ route('asset.index') }}" class="inline-flex items-center justify-center rounded-xl border border-slate-300 bg-white px-5 py-3 text-sm font-medium text-slate-700 hover:bg-slate-100">
+                        Cancel
+                    </a>
+                    <button type="submit" class="inline-flex items-center justify-center rounded-xl bg-blue-600 px-5 py-3 text-sm font-medium text-white hover:bg-blue-700">
+                        Save Asset
+                    </button>
+                </div>
+            </form>
         </div>
-
-        <form
-            action="{{ route('asset.store') }}"
-            method="POST"
-        >
-
-            @csrf
-
-            <div class="p-6 grid grid-cols-1 md:grid-cols-2 gap-6">
-
-                <div>
-                    <label>Asset Code</label>
-
-                    <input
-                        type="text"
-                        name="asset_code"
-                        value="{{ old('asset_code') }}"
-                        class="w-full border rounded px-3 py-2"
-                    >
-
-                    @error('asset_code')
-                        <small class="text-red-500">
-                            {{ $message }}
-                        </small>
-                    @enderror
-                </div>
-
-                <div>
-                    <label>Asset Name</label>
-
-                    <input
-                        type="text"
-                        name="asset_name"
-                        value="{{ old('asset_name') }}"
-                        class="w-full border rounded px-3 py-2"
-                    >
-                </div>
-
-                <div>
-                    <label>Category</label>
-
-                    <select
-                        name="asset_cat_id"
-                        class="w-full border rounded px-3 py-2"
-                    >
-
-                        <option value="">
-                            Select Category
-                        </option>
-
-                        @foreach($categories as $category)
-
-                            <option
-                                value="{{ $category->id }}"
-                            >
-                                {{ $category->name }}
-                            </option>
-
-                        @endforeach
-
-                    </select>
-                </div>
-
-                <div>
-                    <label>Wilayah</label>
-
-                    <select
-                        name="wilayah_id"
-                        class="w-full border rounded px-3 py-2"
-                    >
-
-                        @foreach($wilayah as $item)
-
-                            <option
-                                value="{{ $item->id }}"
-                            >
-                                {{ $item->nama }}
-                            </option>
-
-                        @endforeach
-
-                    </select>
-
-                </div>
-
-                <div class="md:col-span-2">
-
-                    <label>Address</label>
-
-                    <textarea
-                        name="address"
-                        rows="3"
-                        class="w-full border rounded px-3 py-2"
-                    >{{ old('address') }}</textarea>
-
-                </div>
-
-                <div>
-
-                    <label>Latitude</label>
-
-                    <input
-                        type="text"
-                        name="latitude"
-                        value="{{ old('latitude') }}"
-                        class="w-full border rounded px-3 py-2"
-                    >
-
-                </div>
-
-                <div>
-
-                    <label>Longitude</label>
-
-                    <input
-                        type="text"
-                        name="longitude"
-                        value="{{ old('longitude') }}"
-                        class="w-full border rounded px-3 py-2"
-                    >
-
-                </div>
-
-                <div>
-
-                    <label>Status</label>
-
-                    <select
-                        name="status"
-                        class="w-full border rounded px-3 py-2"
-                    >
-                        <option>Available</option>
-                        <option>Occupied</option>
-                        <option>Maintenance</option>
-                        <option>Reserved</option>
-                    </select>
-
-                </div>
-
-                <div>
-
-                    <label>Purchase Date</label>
-
-                    <input
-                        type="date"
-                        name="purchase_date"
-                        value="{{ old('purchase_date') }}"
-                        class="w-full border rounded px-3 py-2"
-                    >
-
-                </div>
-
-                <div>
-
-                    <label>Acquisition Value</label>
-
-                    <input
-                        type="number"
-                        step="0.01"
-                        name="acquisition_value"
-                        value="{{ old('acquisition_value') }}"
-                        class="w-full border rounded px-3 py-2"
-                    >
-
-                </div>
-
-                <div class="md:col-span-2">
-
-                    <label>Notes</label>
-
-                    <textarea
-                        name="notes"
-                        rows="4"
-                        class="w-full border rounded px-3 py-2"
-                    >{{ old('notes') }}</textarea>
-
-                </div>
-
-            </div>
-
-            <div class="border-t p-6 flex justify-end gap-3">
-
-                <a
-                    href="{{ route('asset.index') }}"
-                    class="border px-4 py-2 rounded"
-                >
-                    Cancel
-                </a>
-
-                <button
-                    type="submit"
-                    class="bg-blue-600 text-white px-5 py-2 rounded"
-                >
-                    Save Asset
-                </button>
-
-            </div>
-
-        </form>
-
     </div>
-
-</div>
 
 @endsection

@@ -2,64 +2,53 @@
 
 namespace App\Http\Controllers;
 
-use App\Models\Pembayaran;
+use App\Models\Payment;
 use Illuminate\Http\Request;
 
 class PaymentController extends Controller
 {
-    /**
-     * Display a listing of the resource.
-     */
-    public function index()
+    public function index(Request $request)
     {
-        //
+        $query = Payment::query()->with(['rental.tenant', 'rental.asset']);
+
+        if ($request->filled('search')) {
+            $query->where(function ($q) use ($request) {
+                $q->where('invoice_number', 'like', '%'.$request->search.'%')
+                    ->orWhereHas('rental.tenant', function ($tenantQuery) use ($request) {
+                        $tenantQuery->where('name', 'like', '%'.$request->search.'%');
+                    })
+                    ->orWhereHas('rental.asset', function ($assetQuery) use ($request) {
+                        $assetQuery->where('asset_name', 'like', '%'.$request->search.'%');
+                    });
+            });
+        }
+
+        $payments = $query
+            ->latest()
+            ->paginate(10)
+            ->withQueryString();
+
+        return view('payment.index', compact('payments'));
     }
 
-    /**
-     * Show the form for creating a new resource.
-     */
-    public function create()
+    public function show(Payment $payment)
     {
-        //
+        $payment->load(['rental.tenant', 'rental.asset']);
+
+        return view('payment.show', compact('payment'));
     }
 
-    /**
-     * Store a newly created resource in storage.
-     */
-    public function store(Request $request)
+    public function update(Request $request, Payment $payment)
     {
-        //
-    }
+        $data = $request->validate([
+            'paid_amount' => ['required', 'numeric', 'min:0'],
+            'payment_date' => ['nullable', 'date'],
+            'payment_method' => ['nullable', 'in:Cash,Transfer,QRIS,Virtual Account'],
+        ]);
 
-    /**
-     * Display the specified resource.
-     */
-    public function show(Pembayaran $pembayaran)
-    {
-        //
-    }
+        $payment->fill($data);
+        $payment->refreshOverdueStatus();
 
-    /**
-     * Show the form for editing the specified resource.
-     */
-    public function edit(Pembayaran $pembayaran)
-    {
-        //
-    }
-
-    /**
-     * Update the specified resource in storage.
-     */
-    public function update(Request $request, Pembayaran $pembayaran)
-    {
-        //
-    }
-
-    /**
-     * Remove the specified resource from storage.
-     */
-    public function destroy(Pembayaran $pembayaran)
-    {
-        //
+        return redirect()->route('payment.show', $payment)->with('success', 'Payment updated successfully.');
     }
 }

@@ -5,8 +5,8 @@
 
         {{-- Header --}}
         <x-page-header title="Tenant Management" description="Manage registered tenants.">
-            <a href="{{ route('tenant.create') }}" class="bg-blue-600 text-white px-4 py-2 rounded-lg">
-                + New Tenant
+            <a href="{{ route('rental.create') }}" class="bg-blue-600 text-white px-4 py-2 rounded-lg">
+                + New Rental
             </a>
         </x-page-header>
 
