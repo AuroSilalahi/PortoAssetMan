@@ -10,6 +10,9 @@ use App\Models\User;
 use App\Models\Wilayah;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
+use App\Models\AssetPhoto;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Storage;
 
 class AssetController extends Controller
 {
@@ -25,9 +28,9 @@ class AssetController extends Controller
         // Search
         if ($request->filled('search')) {
             $query->where(function ($q) use ($request) {
-                $q->where('asset_code', 'like', '%'.$request->search.'%')
-                    ->orWhere('asset_name', 'like', '%'.$request->search.'%')
-                    ->orWhere('address', 'like', '%'.$request->search.'%');
+                $q->where('asset_code', 'like', '%' . $request->search . '%')
+                    ->orWhere('asset_name', 'like', '%' . $request->search . '%')
+                    ->orWhere('address', 'like', '%' . $request->search . '%');
             });
         }
 
@@ -62,12 +65,33 @@ class AssetController extends Controller
     {
         $data = $request->validated();
 
-        // Staff cannot choose another wilayah
         if (Auth::user()->role === User::ROLE_STAFF) {
             $data['wilayah_id'] = Auth::user()->wilayah_id;
         }
 
-        Asset::create($data);
+        DB::transaction(function () use ($request, $data) {
+
+            $asset = Asset::create($data);
+
+            if ($request->hasFile('photo')) {
+
+                $file = $request->file('photo');
+
+                $path = $file->store(
+                    'assets/photos/' . $asset->id,
+                    's3'
+                );
+
+                AssetPhoto::create([
+                    'asset_id' => $asset->id,
+                    'file_path' => $path,
+                    'original_name' => $file->getClientOriginalName(),
+                    'mime_type' => $file->getMimeType(),
+                    'file_size' => $file->getSize(),
+                    'is_primary' => true,
+                ]);
+            }
+        });
 
         return redirect()
             ->route('asset.index')
@@ -77,6 +101,8 @@ class AssetController extends Controller
     public function show(Asset $asset)
     {
         $this->authorizeAsset($asset);
+        $asset->load('photos');
+
 
         return view('asset.show', compact('asset'));
     }

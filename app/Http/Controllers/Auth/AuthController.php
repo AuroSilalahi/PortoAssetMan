@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Auth;
 
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Auth\LoginRequest;
+use App\Models\Rental;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Http\Request;
 
@@ -30,6 +31,8 @@ class AuthController extends Controller
 
             ])
         ) {
+
+            Rental::syncStatuses();
 
             $request
                 ->session()

@@ -13,6 +13,8 @@ class DashboardController extends Controller
 {
     public function index(Request $request)
     {
+        Rental::syncStatuses();
+
         /*
         |--------------------------------------------------------------------------
         | Filter Wilayah
@@ -101,16 +103,22 @@ class DashboardController extends Controller
             ->where('status', 'Active')
             ->count();
 
-        $overduePaymentCount = Payment::query()
+        $paymentQuery = Payment::query()
             ->whereHas('rental', function ($query) use ($wilayahId) {
                 if ($wilayahId) {
                     $query->whereHas('asset', function ($assetQuery) use ($wilayahId) {
                         $assetQuery->where('wilayah_id', $wilayahId);
                     });
                 }
-            })
+            });
+
+        $overduePaymentCount = (clone $paymentQuery)
             ->where('status', 'Overdue')
             ->count();
+
+        $totalRevenue = (clone $paymentQuery)
+            ->where('status', 'Paid')
+            ->sum('paid_amount');
 
         $pendingRentalCount = (clone $rentalQuery)
             ->where('status', 'Pending')
@@ -136,6 +144,7 @@ class DashboardController extends Controller
 
                 },
             ])
+            ->when($wilayahId, fn ($query) => $query->where('id', $wilayahId))
             ->get()
             ->map(function ($wilayah) {
 
@@ -178,6 +187,10 @@ class DashboardController extends Controller
 
             });
 
+        $selectedWilayahName = $wilayahId
+            ? $wilayahs->firstWhere('id', $wilayahId)?->nama
+            : null;
+
         return view('dashboard', [
 
             'wilayahs' => $wilayahs,
@@ -197,6 +210,8 @@ class DashboardController extends Controller
             'activeRental' => $activeRental,
             'overduePaymentCount' => $overduePaymentCount,
             'pendingRentalCount' => $pendingRentalCount,
+            'totalRevenue' => $totalRevenue,
+            'selectedWilayahName' => $selectedWilayahName,
             'summary' => $summary,
 
         ]);

@@ -12,7 +12,7 @@
 
         <div class="bg-white shadow rounded-xl overflow-hidden">
 
-            <form action="{{ route('asset.store') }}" method="POST">
+            <form action="{{ route('asset.store') }}" method="POST" enctype="multipart/form-data">
 
                 @csrf
 
@@ -43,7 +43,7 @@
                                     class="w-full rounded-xl border border-slate-300 bg-white px-4 py-3 text-slate-900 focus:border-blue-500 focus:ring-2 focus:ring-blue-200 transition">
                                     <option value="">Select Category</option>
                                     @foreach($categories as $category)
-                                        <option value="{{ $category->id }}" {{ old('asset_cat_id') == $category->id ? 'selected' : '' }}>
+                                        <option value="{{ $category->id }}" @selected(old('asset_cat_id') == $category->id)>
                                             {{ $category->name }}
                                         </option>
                                     @endforeach
@@ -54,10 +54,14 @@
                                 <label class="block mb-2 text-sm font-medium text-slate-700">Status</label>
                                 <select name="status"
                                     class="w-full rounded-xl border border-slate-300 bg-white px-4 py-3 text-slate-900 focus:border-blue-500 focus:ring-2 focus:ring-blue-200 transition">
-                                    <option {{ old('status') === 'Available' ? 'selected' : '' }}>Available</option>
-                                    <option {{ old('status') === 'Occupied' ? 'selected' : '' }}>Occupied</option>
-                                    <option {{ old('status') === 'Maintenance' ? 'selected' : '' }}>Maintenance</option>
-                                    <option {{ old('status') === 'Reserved' ? 'selected' : '' }}>Reserved</option>
+                                    <option value="Available" {{ old('status') === 'Available' ? 'selected' : '' }}>Available
+                                    </option>
+                                    <option value="Occupied" {{ old('status') === 'Occupied' ? 'selected' : '' }}>Occupied
+                                    </option>
+                                    <option value="Maintenance" {{ old('status') === 'Maintenance' ? 'selected' : '' }}>
+                                        Maintenance</option>
+                                    <option value="Reserved" {{ old('status') === 'Reserved' ? 'selected' : '' }}>Reserved
+                                    </option>
                                 </select>
                             </div>
                         </div>
@@ -72,7 +76,7 @@
                                 <select name="wilayah_id"
                                     class="w-full rounded-xl border border-slate-300 bg-white px-4 py-3 text-slate-900 focus:border-blue-500 focus:ring-2 focus:ring-blue-200 transition">
                                     @foreach($wilayah as $item)
-                                        <option value="{{ $item->id }}" {{ old('wilayah_id') == $item->id ? 'selected' : '' }}>
+                                        <option value="{{ $item->id }}" @selected(old('wilayah_id') == $item->id)>
                                             {{ $item->nama }}
                                         </option>
                                     @endforeach
@@ -91,6 +95,7 @@
                                     <input type="text" name="latitude" value="{{ old('latitude') }}"
                                         class="w-full rounded-xl border border-slate-300 bg-white px-4 py-3 text-slate-900 focus:border-blue-500 focus:ring-2 focus:ring-blue-200 transition">
                                 </div>
+
                                 <div>
                                     <label class="block mb-2 text-sm font-medium text-slate-700">Longitude</label>
                                     <input type="text" name="longitude" value="{{ old('longitude') }}"
@@ -106,7 +111,8 @@
 
                             <div>
                                 <label class="block mb-2 text-sm font-medium text-slate-700">Acquisition Value</label>
-                                <input type="number" step="0.01" name="acquisition_value" value="{{ old('acquisition_value') }}"
+                                <input type="number" step="0.01" name="acquisition_value"
+                                    value="{{ old('acquisition_value') }}"
                                     class="w-full rounded-xl border border-slate-300 bg-white px-4 py-3 text-slate-900 focus:border-blue-500 focus:ring-2 focus:ring-blue-200 transition">
                             </div>
 
@@ -117,13 +123,40 @@
                             </div>
                         </div>
                     </div>
+
+                    <div class="bg-slate-50 rounded-3xl border border-slate-200 p-6">
+                        <h2 class="text-xl font-semibold text-slate-900 mb-4">Asset Photo</h2>
+
+                        <div class="space-y-5">
+                            <div>
+                                <label class="block mb-2 text-sm font-medium text-slate-700">
+                                    Upload Photo
+                                </label>
+
+                                <input type="file" name="photo" accept="image/jpeg,image/png,image/webp"
+                                    class="w-full rounded-xl border border-slate-300 bg-white px-4 py-3 text-slate-900 focus:border-blue-500 focus:ring-2 focus:ring-blue-200 transition">
+
+                                <p class="text-xs text-slate-500 mt-2">
+                                    JPG, JPEG, PNG, or WEBP. Maximum 5 MB.
+                                </p>
+
+                                @error('photo')
+                                    <p class="text-sm text-red-600 mt-2">{{ $message }}</p>
+                                @enderror
+                            </div>
+                        </div>
+                    </div>
+
                 </div>
 
-                <div class="border-t border-slate-200 bg-slate-50 px-6 py-5 flex flex-col gap-3 md:flex-row md:justify-end md:items-center">
-                    <a href="{{ route('asset.index') }}" class="inline-flex items-center justify-center rounded-xl border border-slate-300 bg-white px-5 py-3 text-sm font-medium text-slate-700 hover:bg-slate-100">
+                <div
+                    class="border-t border-slate-200 bg-slate-50 px-6 py-5 flex flex-col gap-3 md:flex-row md:justify-end md:items-center">
+                    <a href="{{ route('asset.index') }}"
+                        class="inline-flex items-center justify-center rounded-xl border border-slate-300 bg-white px-5 py-3 text-sm font-medium text-slate-700 hover:bg-slate-100">
                         Cancel
                     </a>
-                    <button type="submit" class="inline-flex items-center justify-center rounded-xl bg-blue-600 px-5 py-3 text-sm font-medium text-white hover:bg-blue-700">
+                    <button type="submit"
+                        class="inline-flex items-center justify-center rounded-xl bg-blue-600 px-5 py-3 text-sm font-medium text-white hover:bg-blue-700">
                         Save Asset
                     </button>
                 </div>

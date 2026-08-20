@@ -5,6 +5,7 @@ namespace App\Models;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\SoftDeletes;
+use App\Models\AssetPhoto;
 
 class Asset extends Model
 {
@@ -57,5 +58,10 @@ class Asset extends Model
     public function rentals()
     {
         return $this->hasMany(Rental::class);
+    }
+
+    public function photos()
+    {
+        return $this->hasMany(AssetPhoto::class, 'asset_id');
     }
 }

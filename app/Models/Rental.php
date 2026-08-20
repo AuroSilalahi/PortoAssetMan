@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use Carbon\Carbon;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 
@@ -49,5 +50,27 @@ class Rental extends Model
             : 1;
 
         return sprintf('CTR-%s-%s-%05d', $year, $month, $number);
+    }
+
+    public static function syncStatuses(): void
+    {
+        $today = Carbon::today()->toDateString();
+
+        self::whereIn('status', ['Active', 'Pending'])
+            ->where('end_date', '<', $today)
+            ->update(['status' => 'Finished']);
+
+        $occupiedAssetIds = self::where('status', 'Active')
+            ->where('end_date', '>=', $today)
+            ->pluck('asset_id')
+            ->unique();
+
+        Asset::whereIn('id', $occupiedAssetIds)
+            ->where('status', '!=', 'Occupied')
+            ->update(['status' => 'Occupied']);
+
+        Asset::where('status', 'Occupied')
+            ->whereNotIn('id', $occupiedAssetIds)
+            ->update(['status' => 'Available']);
     }
 }

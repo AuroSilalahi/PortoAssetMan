@@ -25,7 +25,7 @@
                     </div>
                     <div>
                         <dt class="text-gray-500">Category</dt>
-                        <dd>{{ $asset->category?->category_name ?? '-' }}</dd>
+                        <dd>{{ $asset->category?->name ?? '-' }}</dd>
                     </div>
                     <div>
                         <dt class="text-gray-500">Wilayah</dt>
@@ -91,6 +91,29 @@
                 <div class="mt-6">
                     <h2 class="text-lg font-semibold text-gray-800">Asset Notes</h2>
                     <p class="mt-3 text-gray-700">{{ $asset->notes ?? 'No additional notes available.' }}</p>
+                </div>
+
+                <div>
+                    <div class="bg-white shadow rounded-xl p-6">
+                        <h2 class="text-xl font-semibold text-slate-900 mb-4">
+                            Asset Photo
+                        </h2>
+
+                        @if($asset->photos->isNotEmpty())
+                            <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+                                @foreach($asset->photos as $photo)
+                                    <div class="rounded-xl overflow-hidden border border-slate-200">
+                                        <img src="{{ $photo->url }}" alt="{{ $photo->original_name }}"
+                                            class="w-full h-64 object-cover">
+                                    </div>
+                                @endforeach
+                            </div>
+                        @else
+                            <p class="text-sm text-slate-500">
+                                No photos uploaded for this asset.
+                            </p>
+                        @endif
+                    </div>
                 </div>
             </div>
 

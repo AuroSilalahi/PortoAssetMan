@@ -44,6 +44,8 @@ class RentalController extends Controller
 
     public function create()
     {
+        Rental::syncStatuses();
+
         $assets = Asset::where('status', 'Available')
             ->orderBy('asset_name')
             ->get();
@@ -66,8 +68,11 @@ class RentalController extends Controller
 
     public function store(StoreTenantRequest $request)
     {
+        Rental::syncStatuses();
+
         $occupied = Rental::where('asset_id', $request->asset_id)
             ->where('status', 'Active')
+            ->where('end_date', '>=', Carbon::today())
             ->exists();
 
         if ($occupied) {
@@ -111,7 +116,10 @@ class RentalController extends Controller
 
             $rentalData['tenant_id'] = $tenant->id;
             $rentalData['contract_number'] = Rental::generateContractNumber();
-            $rentalData['status'] = 'Active';
+            $rentalData['deposit'] = $rentalData['deposit'] ?? 0;
+            
+            $isPast = Carbon::parse($rentalData['end_date'])->lt(Carbon::today());
+            $rentalData['status'] = $isPast ? 'Finished' : 'Active';
 
             $rental = Rental::create($rentalData);
 
@@ -177,11 +185,15 @@ class RentalController extends Controller
                 'status' => $status,
             ]);
 
-            Asset::whereKey($rental->asset_id)
-                ->update([
-                    'status' => 'Occupied',
-                ]);
+            if ($rentalData['status'] === 'Active') {
+                Asset::whereKey($rental->asset_id)
+                    ->update([
+                        'status' => 'Occupied',
+                    ]);
+            }
         });
+
+        Rental::syncStatuses();
 
         return redirect()
             ->route('rental.index')

@@ -24,6 +24,6 @@ return new class extends Migration {
      */
     public function down(): void
     {
-        Schema::dropIfExists('as_cats');
+        Schema::dropIfExists('r_asset_catg');
     }
 };

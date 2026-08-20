@@ -25,6 +25,7 @@ class StoreAssetRequest extends FormRequest
             'purchase_date' => 'nullable|date',
             'acquisition_value' => 'nullable|numeric|min:0',
             'notes' => 'nullable|string',
+            'photo' => 'nullable|image|mimes:jpg,jpeg,png,webp|max:5120',
         ];
     }
 }

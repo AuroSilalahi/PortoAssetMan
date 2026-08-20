@@ -16,8 +16,14 @@
             </h1>
 
             <p class="text-gray-500">
-                Asset Rental Overview
+                Asset Rental Overview{{ $selectedWilayahName ? " for {$selectedWilayahName}" : '' }}
             </p>
+
+            @if($selectedWilayahName)
+                <div class="mt-3 inline-flex items-center rounded-full bg-slate-100 px-3 py-1 text-sm font-medium text-slate-700">
+                    Showing data for {{ $selectedWilayahName }} only
+                </div>
+            @endif
 
         </div>
 
@@ -92,6 +98,11 @@
             title="Pending Rentals"
             :value="$pendingRentalCount"
             color="amber"/>
+
+        <x-card
+            title="Total Revenue"
+            :value="number_format($totalRevenue, 2)"
+            color="emerald"/>
 
     </div>
 
