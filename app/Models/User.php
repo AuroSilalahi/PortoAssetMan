@@ -18,7 +18,10 @@ class User extends Authenticatable
     use HasFactory, Notifiable;
 
     public const ROLE_ADMIN = 1;
+
     public const ROLE_STAFF = 2;
+
+    public const ROLE_MASTER_ADMIN = 0;
 
     /**
      * Get the attributes that should be cast.
@@ -58,13 +61,24 @@ class User extends Authenticatable
         'remember_token',
 
     ];
+
     public function isAdmin(): bool
     {
         return $this->role === self::ROLE_ADMIN;
     }
 
+    public function isMasterAdmin(): bool
+    {
+        return $this->role === self::ROLE_MASTER_ADMIN;
+    }
+
+    public function hasGlobalAccess(): bool
+    {
+        return $this->isAdmin() || $this->isMasterAdmin();
+    }
+
     public function isStaff(): bool
     {
-        return $this->role === self::ROLE_STAFF;
+        return ! $this->hasGlobalAccess();
     }
 }

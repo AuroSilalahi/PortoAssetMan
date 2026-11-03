@@ -4,9 +4,9 @@ namespace App\Http\Controllers\Auth;
 
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Auth\LoginRequest;
-use App\Models\Rental;
-use Illuminate\Support\Facades\Auth;
+use App\Services\SystemStatusSynchronizer;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Auth;
 
 class AuthController extends Controller
 {
@@ -27,12 +27,14 @@ class AuthController extends Controller
 
                 'password' => $request->password,
 
-                'status' => 'active'
+                'status' => 'active',
 
             ])
         ) {
 
-            Rental::syncStatuses();
+            if (Auth::user()->hasGlobalAccess()) {
+                app(SystemStatusSynchronizer::class)->sync();
+            }
 
             $request
                 ->session()
@@ -46,7 +48,7 @@ class AuthController extends Controller
         return back()
             ->withErrors([
 
-                'email' => 'Email atau Password salah.'
+                'email' => 'Email atau Password salah.',
 
             ]);
     }

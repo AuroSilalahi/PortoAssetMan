@@ -16,7 +16,9 @@ class RentalController extends Controller
 {
     public function index(Request $request)
     {
-        $query = Rental::query()->with(['tenant', 'asset']);
+        $query = Rental::query()
+            ->visibleTo($request->user())
+            ->with(['tenant', 'asset']);
 
         if ($request->filled('search')) {
             $query->where(function ($q) use ($request) {
@@ -42,18 +44,22 @@ class RentalController extends Controller
         return view('rental.index', compact('rentals'));
     }
 
-    public function create()
+    public function create(Request $request)
     {
-        Rental::syncStatuses();
+        $user = $request->user();
 
         $assets = Asset::where('status', 'Available')
+            ->when($user->isStaff(), fn ($query) => $query->where('wilayah_id', $user->wilayah_id))
             ->orderBy('asset_name')
             ->get();
 
-        $tenants = Tenant::orderBy('name')->get();
+        $tenants = Tenant::query()
+            ->visibleTo($user)
+            ->orderBy('name')
+            ->get();
 
         $tenantCode = Tenant::generateCode();
-        $contract = Rental::generateContractNumber();
+        $contract = Rental::previewContractNumber();
 
         return view(
             'rental.create',
@@ -68,7 +74,16 @@ class RentalController extends Controller
 
     public function store(StoreTenantRequest $request)
     {
-        Rental::syncStatuses();
+        $user = $request->user();
+        $asset = Asset::query()
+            ->when($user->isStaff(), fn ($query) => $query->where('wilayah_id', $user->wilayah_id))
+            ->findOrFail($request->asset_id);
+
+        if ($asset->status !== 'Available') {
+            return back()
+                ->withInput()
+                ->withErrors(['asset_id' => 'This asset is not available for rental.']);
+        }
 
         $occupied = Rental::where('asset_id', $request->asset_id)
             ->where('status', 'Active')
@@ -85,9 +100,11 @@ class RentalController extends Controller
 
         $validated = $request->validated();
 
-        DB::transaction(function () use ($request, $validated) {
+        DB::transaction(function () use ($asset, $request, $user, $validated) {
             if ($validated['use_existing_tenant']) {
-                $tenant = Tenant::findOrFail($validated['existing_tenant_id']);
+                $tenant = Tenant::query()
+                    ->visibleTo($user)
+                    ->findOrFail($validated['existing_tenant_id']);
             } else {
                 $tenantData = Arr::only($validated, [
                     'name',
@@ -115,32 +132,17 @@ class RentalController extends Controller
             ]);
 
             $rentalData['tenant_id'] = $tenant->id;
+            $rentalData['tenant_name_snapshot'] = $tenant->name;
+            $rentalData['asset_name_snapshot'] = $asset->asset_name;
             $rentalData['contract_number'] = Rental::generateContractNumber();
             $rentalData['deposit'] = $rentalData['deposit'] ?? 0;
-            
+
             $isPast = Carbon::parse($rentalData['end_date'])->lt(Carbon::today());
             $rentalData['status'] = $isPast ? 'Finished' : 'Active';
 
             $rental = Rental::create($rentalData);
 
-            $startDate = Carbon::parse($rental->start_date);
-
-            switch ($rental->billing_cycle) {
-                case 'Weekly':
-                    $dueDate = $startDate->copy()->addDays(3);
-                    break;
-
-                case 'Monthly':
-                    $dueDate = $startDate->copy()->addDays(7);
-                    break;
-
-                case 'Yearly':
-                    $dueDate = $startDate->copy()->addDays(30);
-                    break;
-
-                default:
-                    $dueDate = $startDate;
-            }
+            $dueDate = Carbon::parse($rental->end_date);
 
             $penalty = 0;
             $invoiceAmount = $rental->price + $penalty;
@@ -151,13 +153,16 @@ class RentalController extends Controller
 
             if ($validated['receive_payment']) {
                 $paidAmount = $validated['paid_amount'];
-                $paymentDate = now();
-                $paymentMethod = $validated['payment_method'];
 
-                if ($request->hasFile('payment_proof')) {
-                    $paymentProof = $request
-                        ->file('payment_proof')
-                        ->store('payment-proof', 'public');
+                if ($paidAmount > 0) {
+                    $paymentDate = $validated['payment_date'];
+                    $paymentMethod = $validated['payment_method'];
+
+                    if ($request->hasFile('payment_proof')) {
+                        $paymentProof = $request
+                            ->file('payment_proof')
+                            ->store('payment-proof', 'public');
+                    }
                 }
             }
 
@@ -179,6 +184,7 @@ class RentalController extends Controller
                 'invoice_amount' => $invoiceAmount,
                 'paid_amount' => $paidAmount,
                 'penalty' => $penalty,
+                'total_payment' => $paidAmount + $penalty,
                 'remaining_amount' => $remainingAmount,
                 'payment_method' => $paymentMethod,
                 'payment_proof' => $paymentProof,
@@ -186,14 +192,12 @@ class RentalController extends Controller
             ]);
 
             if ($rentalData['status'] === 'Active') {
-                Asset::whereKey($rental->asset_id)
+                Asset::whereKey($asset->id)
                     ->update([
                         'status' => 'Occupied',
                     ]);
             }
         });
-
-        Rental::syncStatuses();
 
         return redirect()
             ->route('rental.index')
@@ -202,6 +206,8 @@ class RentalController extends Controller
 
     public function show(Rental $rental)
     {
+        $this->ensureAccessible($rental);
+
         $rental->load(['tenant', 'asset.category', 'payments']);
 
         return view('rental.show', compact('rental'));
@@ -209,16 +215,22 @@ class RentalController extends Controller
 
     public function edit(Rental $rental)
     {
+        $this->ensureAccessible($rental);
+
         return redirect()->route('rental.show', $rental);
     }
 
     public function update(Request $request, Rental $rental)
     {
+        $this->ensureAccessible($rental);
+
         return redirect()->route('rental.show', $rental);
     }
 
     public function destroy(Rental $rental)
     {
+        $this->ensureAccessible($rental);
+
         if ($rental->status === 'Active') {
             $rental->update(['status' => 'Cancelled']);
 
@@ -230,5 +242,14 @@ class RentalController extends Controller
         return redirect()
             ->route('rental.index')
             ->with('success', 'Rental contract cancelled successfully.');
+    }
+
+    private function ensureAccessible(Rental $rental): void
+    {
+        $user = request()->user();
+
+        if ($user->isStaff() && $rental->asset?->wilayah_id !== $user->wilayah_id) {
+            abort(403);
+        }
     }
 }

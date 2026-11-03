@@ -23,9 +23,13 @@
 
                         <div class="space-y-5">
                             <div>
-                                <label class="block mb-2 text-sm font-medium text-slate-700">Asset Code</label>
+                                <label class="block mb-2 text-sm font-medium text-slate-700">
+                                    Asset Code
+                                    <span class="ml-1 text-xs font-normal text-slate-400">(leave blank to auto-generate)</span>
+                                </label>
                                 <input type="text" name="asset_code" value="{{ old('asset_code') }}"
-                                    class="w-full rounded-xl border border-slate-300 bg-white px-4 py-3 text-slate-900 focus:border-blue-500 focus:ring-2 focus:ring-blue-200 transition">
+                                    placeholder="e.g. Kost#1 — auto-filled based on category"
+                                    class="w-full rounded-xl border border-slate-300 bg-white px-4 py-3 text-slate-900 placeholder:text-slate-400 focus:border-blue-500 focus:ring-2 focus:ring-blue-200 transition">
                                 @error('asset_code')
                                     <p class="text-sm text-red-600 mt-2">{{ $message }}</p>
                                 @enderror
@@ -133,7 +137,7 @@
                                     Upload Photo
                                 </label>
 
-                                <input type="file" name="photo" accept="image/jpeg,image/png,image/webp"
+                                <input type="file" name="photos[]" accept="image/jpeg,image/png,image/webp" multiple
                                     class="w-full rounded-xl border border-slate-300 bg-white px-4 py-3 text-slate-900 focus:border-blue-500 focus:ring-2 focus:ring-blue-200 transition">
 
                                 <p class="text-xs text-slate-500 mt-2">
@@ -141,6 +145,9 @@
                                 </p>
 
                                 @error('photo')
+                                    <p class="text-sm text-red-600 mt-2">{{ $message }}</p>
+                                @enderror
+                                @error('photos.*')
                                     <p class="text-sm text-red-600 mt-2">{{ $message }}</p>
                                 @enderror
                             </div>

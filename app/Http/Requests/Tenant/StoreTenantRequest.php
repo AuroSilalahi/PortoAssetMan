@@ -179,6 +179,11 @@ class StoreTenantRequest extends FormRequest
                 'in:Cash,Transfer,QRIS,Virtual Account',
             ],
 
+            'payment_date' => [
+                'nullable',
+                'date',
+            ],
+
             'payment_proof' => [
                 'nullable',
                 'file',
@@ -187,5 +192,21 @@ class StoreTenantRequest extends FormRequest
             ],
 
         ];
+    }
+
+    public function withValidator($validator): void
+    {
+        $validator->after(function ($validator) {
+            if ((float) $this->input('paid_amount', 0) > 0 && blank($this->input('payment_date'))) {
+                $validator->errors()->add('payment_date', 'A payment date is required when a payment amount is entered.');
+            }
+
+            $price = (float) str_replace('.', '', $this->input('price', 0));
+            $paidAmount = (float) str_replace('.', '', $this->input('paid_amount', 0));
+
+            if ($paidAmount > $price) {
+                $validator->errors()->add('paid_amount', 'Paid amount cannot exceed the invoice amount. Penalties are calculated separately.');
+            }
+        });
     }
 }

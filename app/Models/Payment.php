@@ -32,6 +32,8 @@ class Payment extends Model
 
         'penalty',
 
+        'total_payment',
+
         'remaining_amount',
 
         'payment_method',
@@ -54,6 +56,8 @@ class Payment extends Model
 
         'penalty' => 'decimal:2',
 
+        'total_payment' => 'decimal:2',
+
         'remaining_amount' => 'decimal:2',
 
     ];
@@ -61,6 +65,31 @@ class Payment extends Model
     public function rental()
     {
         return $this->belongsTo(Rental::class);
+    }
+
+    public function scopeVisibleTo($query, User $user)
+    {
+        if (! $user->isStaff()) {
+            return $query;
+        }
+
+        if (! $user->wilayah_id) {
+            return $query->whereRaw('1 = 0');
+        }
+
+        return $query->whereHas('rental.asset', function ($assetQuery) use ($user) {
+            $assetQuery->where('wilayah_id', $user->wilayah_id);
+        });
+    }
+
+    public static function syncStatuses(): void
+    {
+        self::query()
+            ->whereIn('status', ['Unpaid', 'Partial', 'Overdue'])
+            ->with('rental')
+            ->eachById(function (self $payment): void {
+                $payment->refreshOverdueStatus();
+            });
     }
 
     public function refreshOverdueStatus(bool $persist = true): void
@@ -87,7 +116,10 @@ class Payment extends Model
 
         $isOverdue = $dueDate && $now->greaterThan($dueDate->copy()->addDays($graceDays));
 
-        if ($isOverdue && $this->paid_amount < $this->invoice_amount) {
+        if ($this->paid_amount >= $this->invoice_amount) {
+            $this->remaining_amount = 0;
+            $this->status = 'Paid';
+        } elseif ($isOverdue) {
             $penaltyAmount = max(self::PENALTY_MINIMUM, (float) $this->invoice_amount * self::PENALTY_RATE);
             $this->penalty = $penaltyAmount;
             $this->remaining_amount = max($this->invoice_amount + $penaltyAmount - $this->paid_amount, 0);
@@ -98,6 +130,8 @@ class Payment extends Model
             $this->status = $this->paid_amount >= $this->invoice_amount ? 'Paid' : ($this->paid_amount > 0 ? 'Partial' : 'Unpaid');
         }
 
+        $this->total_payment = $this->paid_amount + $this->penalty;
+
         if ($persist) {
             $this->save();
         }
@@ -105,15 +139,9 @@ class Payment extends Model
 
     public static function generateInvoiceNumber(): string
     {
-        $year = now()->format('Y');
-        $month = now()->format('m');
+        $now = now();
+        $number = DocumentSequence::next('invoice', $now->format('Y-m'));
 
-        $last = self::latest('id')->first();
-
-        $number = $last
-            ? ((int) substr($last->invoice_number, -5)) + 1
-            : 1;
-
-        return sprintf('INV-%s-%s-%05d', $year, $month, $number);
+        return sprintf('INV-%s-%s-%05d', $now->format('Y'), $now->format('m'), $number);
     }
 }

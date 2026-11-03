@@ -28,11 +28,11 @@
                 </div>
                 <div>
                     <p class="text-sm text-gray-500">Price</p>
-                    <p class="font-semibold">{{ number_format($rental->price, 2) }}</p>
+                    <p class="font-semibold">{{ idr($rental->price) }}</p>
                 </div>
                 <div>
                     <p class="text-sm text-gray-500">Deposit</p>
-                    <p class="font-semibold">{{ number_format($rental->deposit, 2) }}</p>
+                    <p class="font-semibold">{{ idr($rental->deposit) }}</p>
                 </div>
             </div>
 
@@ -44,7 +44,7 @@
                             <span>{{ $payment->invoice_number }}</span>
                             <span class="font-semibold">{{ $payment->status }}</span>
                         </div>
-                        <div class="text-sm text-gray-500 mt-1">Invoice: {{ number_format($payment->invoice_amount, 2) }} | Paid: {{ number_format($payment->paid_amount, 2) }}</div>
+                        <div class="text-sm text-gray-500 mt-1">Invoice: {{ idr($payment->invoice_amount) }} | Total Payment: {{ idr($payment->total_payment) }}</div>
                     </div>
                 @empty
                     <p class="text-gray-500">No payment records yet.</p>

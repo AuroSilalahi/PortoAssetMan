@@ -22,7 +22,7 @@
                     <th class="px-5 py-3 text-left">Invoice</th>
                     <th class="px-5 py-3 text-left">Tenant</th>
                     <th class="px-5 py-3 text-left">Asset</th>
-                    <th class="px-5 py-3 text-left">Amount</th>
+                    <th class="px-5 py-3 text-left">Total Payment</th>
                     <th class="px-5 py-3 text-left">Status</th>
                     <th class="px-5 py-3 text-center">Action</th>
                 </tr>
@@ -33,7 +33,7 @@
                         <td class="px-5 py-3">{{ $payment->invoice_number }}</td>
                         <td class="px-5 py-3">{{ $payment->rental?->tenant?->name ?? '-' }}</td>
                         <td class="px-5 py-3">{{ $payment->rental?->asset?->asset_name ?? '-' }}</td>
-                        <td class="px-5 py-3">{{ number_format($payment->invoice_amount, 2) }}</td>
+                        <td class="px-5 py-3">{{ idr($payment->total_payment) }}</td>
                         <td class="px-5 py-3">{{ $payment->status }}</td>
                         <td class="px-5 py-3 text-center">
                             <a href="{{ route('payment.show', $payment) }}" class="bg-sky-500 hover:bg-sky-600 text-white px-3 py-1 rounded">

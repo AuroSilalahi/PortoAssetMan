@@ -72,12 +72,26 @@
                 </div>
 
                 @forelse($tenant->rentals as $rental)
+                    @php
+                        $assetName = $rental->assetWithTrashed?->asset_name
+                            ?? $rental->asset_name_snapshot
+                            ?? 'Unknown Asset';
+                        $isDeletedAsset = (bool) $rental->assetWithTrashed?->deleted_at;
+
+                        $paidCount    = $rental->payments->where('status', 'Paid')->count();
+                        $overdueCount = $rental->payments->where('status', 'Overdue')->count();
+                        $unpaidCount  = $rental->payments->whereIn('status', ['Unpaid', 'Partial'])->count();
+                        $totalPayments = $rental->payments->count();
+                    @endphp
                     <div class="mt-5 rounded-lg border border-gray-200 p-4">
                         <div class="flex flex-wrap items-center justify-between gap-3">
                             <div>
                                 <p class="font-semibold text-gray-900">{{ $rental->contract_number }}</p>
                                 <p class="text-sm text-gray-600">
-                                    Asset: {{ $rental->asset?->asset_name ?? 'No asset assigned' }}
+                                    Asset: {{ $assetName }}
+                                    @if($isDeletedAsset)
+                                        <span class="ml-1 text-xs text-gray-400">(deleted)</span>
+                                    @endif
                                 </p>
                             </div>
 
@@ -88,6 +102,26 @@
                                 <span class="rounded-full bg-gray-100 px-3 py-1 text-xs font-semibold text-gray-700">
                                     {{ $rental->billing_cycle }}
                                 </span>
+
+                                @if($totalPayments > 0)
+                                    @if($overdueCount > 0)
+                                        <span class="rounded-full bg-red-100 px-3 py-1 text-xs font-semibold text-red-700">
+                                            ⚠ {{ $overdueCount }} Overdue
+                                        </span>
+                                    @elseif($unpaidCount > 0 && $paidCount === 0)
+                                        <span class="rounded-full bg-yellow-100 px-3 py-1 text-xs font-semibold text-yellow-700">
+                                            ○ Unpaid
+                                        </span>
+                                    @elseif($paidCount === $totalPayments)
+                                        <span class="rounded-full bg-green-100 px-3 py-1 text-xs font-semibold text-green-700">
+                                            ✓ Paid on Time
+                                        </span>
+                                    @else
+                                        <span class="rounded-full bg-orange-100 px-3 py-1 text-xs font-semibold text-orange-700">
+                                            ~ Partial
+                                        </span>
+                                    @endif
+                                @endif
                             </div>
                         </div>
 
@@ -109,7 +143,7 @@
                             <div>
                                 <p class="text-gray-500">Price / Deposit</p>
                                 <p class="font-medium">
-                                    {{ number_format($rental->price, 2) }} / {{ number_format($rental->deposit, 2) }}
+                                    {{ idr($rental->price) }} / {{ idr($rental->deposit) }}
                                 </p>
                             </div>
                         </div>
@@ -140,22 +174,26 @@
                                         </span>
                                     </div>
 
-                                    <div class="mt-3 grid gap-3 md:grid-cols-4 text-sm text-gray-700">
+                                    <div class="mt-3 grid gap-3 md:grid-cols-5 text-sm text-gray-700">
                                         <div>
                                             <p class="text-gray-500">Invoice</p>
-                                            <p class="font-medium">{{ number_format($payment->invoice_amount, 2) }}</p>
+                                            <p class="font-medium">{{ idr($payment->invoice_amount) }}</p>
                                         </div>
                                         <div>
                                             <p class="text-gray-500">Paid</p>
-                                            <p class="font-medium">{{ number_format($payment->paid_amount, 2) }}</p>
+                                            <p class="font-medium">{{ idr($payment->paid_amount) }}</p>
                                         </div>
                                         <div>
                                             <p class="text-gray-500">Penalty</p>
-                                            <p class="font-medium">{{ number_format($payment->penalty, 2) }}</p>
+                                            <p class="font-medium">{{ idr($payment->penalty) }}</p>
+                                        </div>
+                                        <div>
+                                            <p class="text-gray-500">Total Payment</p>
+                                            <p class="font-medium">{{ idr($payment->total_payment) }}</p>
                                         </div>
                                         <div>
                                             <p class="text-gray-500">Remaining</p>
-                                            <p class="font-medium">{{ number_format($payment->remaining_amount, 2) }}</p>
+                                            <p class="font-medium">{{ idr($payment->remaining_amount) }}</p>
                                         </div>
                                     </div>
                                 </div>

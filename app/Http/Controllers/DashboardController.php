@@ -13,178 +13,97 @@ class DashboardController extends Controller
 {
     public function index(Request $request)
     {
-        Rental::syncStatuses();
+        $user = $request->user();
 
-        /*
-        |--------------------------------------------------------------------------
-        | Filter Wilayah
-        |--------------------------------------------------------------------------
-        */
-
-        $wilayahId = $request->wilayah_id;
-
-        $wilayahs = Wilayah::orderBy('nama')->get();
-
-        /*
-        |--------------------------------------------------------------------------
-        | Asset Query
-        |--------------------------------------------------------------------------
-        */
-
-        $assetQuery = Asset::query();
-
-        if ($wilayahId) {
-
-            $assetQuery->where('wilayah_id', $wilayahId);
-
+        if ($user->isStaff() && ! $user->wilayah_id) {
+            abort(403, 'Staff accounts must be assigned to a region.');
         }
 
-        /*
-        |--------------------------------------------------------------------------
-        | Cards
-        |--------------------------------------------------------------------------
-        */
+        $wilayahId = $user->isStaff() ? $user->wilayah_id : $request->wilayah_id;
 
-        $totalAsset = (clone $assetQuery)->count();
+        $wilayahs = Wilayah::query()
+            ->when($user->isStaff(), fn ($q) => $q->whereKey($user->wilayah_id))
+            ->orderBy('nama')
+            ->get();
 
-        $availableAsset = (clone $assetQuery)
-            ->where('status', 'Available')
-            ->count();
+        // ── Assets ────────────────────────────────────────────────────────────
+        $assetQuery = Asset::query()->when($wilayahId, fn ($q) => $q->where('wilayah_id', $wilayahId));
 
-        $occupiedAsset = (clone $assetQuery)
-            ->where('status', 'Occupied')
-            ->count();
+        $totalAsset       = (clone $assetQuery)->count();
+        $availableAsset   = (clone $assetQuery)->where('status', 'Available')->count();
+        $occupiedAsset    = (clone $assetQuery)->where('status', 'Occupied')->count();
+        $maintenanceAsset = (clone $assetQuery)->where('status', 'Maintenance')->count();
+        $occupancyRate    = $totalAsset > 0 ? round(($occupiedAsset / $totalAsset) * 100) : 0;
 
-        $maintenanceAsset = (clone $assetQuery)
-            ->where('status', 'Maintenance')
-            ->count();
+        // ── Tenants ───────────────────────────────────────────────────────────
+        $tenantQuery = Tenant::query()
+            ->when($wilayahId, fn ($q) => $q->whereHas('rentals.asset', fn ($a) => $a->where('wilayah_id', $wilayahId)));
 
-        /*
-        |--------------------------------------------------------------------------
-        | Tenant Count
-        |--------------------------------------------------------------------------
-        */
+        $totalTenant = $tenantQuery->distinct()->count();
 
-        $tenantQuery = Tenant::query();
+        // ── Rentals ───────────────────────────────────────────────────────────
+        $rentalQuery = Rental::query()
+            ->when($wilayahId, fn ($q) => $q->whereHas('asset', fn ($a) => $a->where('wilayah_id', $wilayahId)));
 
-        if ($wilayahId) {
+        $activeRental       = (clone $rentalQuery)->where('status', 'Active')->count();
+        $pendingRentalCount = (clone $rentalQuery)->where('status', 'Pending')->count();
 
-            $tenantQuery->whereHas('rentals.asset', function ($query) use ($wilayahId) {
+        // ── Payments ──────────────────────────────────────────────────────────
+        $paymentQuery = Payment::query()->whereHas('rental', function ($q) use ($wilayahId) {
+            if ($wilayahId) {
+                $q->whereHas('asset', fn ($a) => $a->where('wilayah_id', $wilayahId));
+            }
+        });
 
-                $query->where('wilayah_id', $wilayahId);
+        $overduePaymentCount = (clone $paymentQuery)->where('status', 'Overdue')->count();
+        $totalRevenue        = (clone $paymentQuery)->where('status', 'Paid')->sum('paid_amount');
+        $pendingRevenue      = (clone $paymentQuery)->whereIn('status', ['Unpaid', 'Partial', 'Overdue'])->sum('remaining_amount');
 
-            });
-
-        }
-
-        $totalTenant = $tenantQuery
-            ->distinct()
-            ->count();
-
-        /*
-        |--------------------------------------------------------------------------
-        | Active Rental
-        |--------------------------------------------------------------------------
-        */
-
-        $rentalQuery = Rental::query();
-
-        if ($wilayahId) {
-
-            $rentalQuery->whereHas('asset', function ($query) use ($wilayahId) {
-
-                $query->where('wilayah_id', $wilayahId);
-
-            });
-
-        }
-
-        $activeRental = (clone $rentalQuery)
+        // ── Upcoming lease expirations (next 30 days) ─────────────────────────
+        $upcomingExpirations = (clone $rentalQuery)
             ->where('status', 'Active')
-            ->count();
+            ->whereBetween('end_date', [now()->toDateString(), now()->addDays(30)->toDateString()])
+            ->with(['tenant', 'asset'])
+            ->orderBy('end_date')
+            ->limit(5)
+            ->get();
 
-        $paymentQuery = Payment::query()
-            ->whereHas('rental', function ($query) use ($wilayahId) {
-                if ($wilayahId) {
-                    $query->whereHas('asset', function ($assetQuery) use ($wilayahId) {
-                        $assetQuery->where('wilayah_id', $wilayahId);
-                    });
-                }
-            });
+        // ── Recent payment activity ───────────────────────────────────────────
+        $recentPayments = (clone $paymentQuery)
+            ->whereIn('status', ['Paid', 'Overdue', 'Partial'])
+            ->with(['rental.tenant', 'rental.asset'])
+            ->orderByDesc('updated_at')
+            ->limit(7)
+            ->get();
 
-        $overduePaymentCount = (clone $paymentQuery)
-            ->where('status', 'Overdue')
-            ->count();
-
-        $totalRevenue = (clone $paymentQuery)
-            ->where('status', 'Paid')
-            ->sum('paid_amount');
-
-        $pendingRentalCount = (clone $rentalQuery)
-            ->where('status', 'Pending')
-            ->count();
-
-        /*
-        |--------------------------------------------------------------------------
-        | Table : Asset Summary by Wilayah
-        |--------------------------------------------------------------------------
-        */
-
+        // ── Summary table by wilayah ──────────────────────────────────────────
         $summary = Wilayah::withCount('assets')
             ->withCount([
-                'assets as occupied_assets_count' => function ($query) {
-
-                    $query->where('status', 'Occupied');
-
-                },
-
-                'assets as available_assets_count' => function ($query) {
-
-                    $query->where('status', 'Available');
-
-                },
+                'assets as occupied_assets_count'  => fn ($q) => $q->where('status', 'Occupied'),
+                'assets as available_assets_count' => fn ($q) => $q->where('status', 'Available'),
             ])
-            ->when($wilayahId, fn ($query) => $query->where('id', $wilayahId))
+            ->when($wilayahId, fn ($q) => $q->where('id', $wilayahId))
             ->get()
             ->map(function ($wilayah) {
-
                 $tenantCount = Tenant::whereHas(
                     'rentals.asset',
-                    function ($query) use ($wilayah) {
-
-                        $query->where(
-                            'wilayah_id',
-                            $wilayah->id
-                        );
-
-                    }
+                    fn ($q) => $q->where('wilayah_id', $wilayah->id)
                 )->distinct()->count();
 
                 $overdueCount = Payment::query()
-                    ->whereHas('rental.asset', function ($query) use ($wilayah) {
-                        $query->where('wilayah_id', $wilayah->id);
-                    })
+                    ->whereHas('rental.asset', fn ($q) => $q->where('wilayah_id', $wilayah->id))
                     ->where('status', 'Overdue')
                     ->count();
 
                 return [
-
-                    'id' => $wilayah->id,
-
-                    'nama' => $wilayah->nama,
-
-                    'asset' => $wilayah->assets_count,
-
-                    'occupied' => $wilayah->occupied_assets_count,
-
+                    'id'        => $wilayah->id,
+                    'nama'      => $wilayah->nama,
+                    'asset'     => $wilayah->assets_count,
+                    'occupied'  => $wilayah->occupied_assets_count,
                     'available' => $wilayah->available_assets_count,
-
-                    'tenant' => $tenantCount,
-
-                    'overdue' => $overdueCount,
-
+                    'tenant'    => $tenantCount,
+                    'overdue'   => $overdueCount,
                 ];
-
             });
 
         $selectedWilayahName = $wilayahId
@@ -192,28 +111,23 @@ class DashboardController extends Controller
             : null;
 
         return view('dashboard', [
-
-            'wilayahs' => $wilayahs,
-
-            'selectedWilayah' => $wilayahId,
-
-            'totalAsset' => $totalAsset,
-
-            'availableAsset' => $availableAsset,
-
-            'occupiedAsset' => $occupiedAsset,
-
-            'maintenanceAsset' => $maintenanceAsset,
-
-            'totalTenant' => $totalTenant,
-
-            'activeRental' => $activeRental,
+            'wilayahs'            => $wilayahs,
+            'selectedWilayah'     => $wilayahId,
+            'totalAsset'          => $totalAsset,
+            'availableAsset'      => $availableAsset,
+            'occupiedAsset'       => $occupiedAsset,
+            'maintenanceAsset'    => $maintenanceAsset,
+            'occupancyRate'       => $occupancyRate,
+            'totalTenant'         => $totalTenant,
+            'activeRental'        => $activeRental,
             'overduePaymentCount' => $overduePaymentCount,
-            'pendingRentalCount' => $pendingRentalCount,
-            'totalRevenue' => $totalRevenue,
+            'pendingRentalCount'  => $pendingRentalCount,
+            'totalRevenue'        => $totalRevenue,
+            'pendingRevenue'      => $pendingRevenue,
             'selectedWilayahName' => $selectedWilayahName,
-            'summary' => $summary,
-
+            'summary'             => $summary,
+            'upcomingExpirations' => $upcomingExpirations,
+            'recentPayments'      => $recentPayments,
         ]);
     }
 }

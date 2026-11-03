@@ -3,8 +3,8 @@
 namespace App\Models;
 
 use Carbon\Carbon;
-use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
+use Illuminate\Database\Eloquent\Model;
 
 class Rental extends Model
 {
@@ -14,7 +14,9 @@ class Rental extends Model
 
     protected $fillable = [
         'asset_id',
+        'asset_name_snapshot',
         'tenant_id',
+        'tenant_name_snapshot',
         'contract_number',
         'billing_cycle',
         'start_date',
@@ -23,6 +25,24 @@ class Rental extends Model
         'deposit',
         'status',
     ];
+
+    /**
+     * Resolve the tenant even if they have been soft-deleted.
+     * Use this for history displays, not for active-record operations.
+     */
+    public function tenantWithTrashed()
+    {
+        return $this->belongsTo(Tenant::class)->withTrashed();
+    }
+
+    /**
+     * Resolve the asset even if it has been soft-deleted.
+     * Use this for history displays, not for active-record operations.
+     */
+    public function assetWithTrashed()
+    {
+        return $this->belongsTo(Asset::class)->withTrashed();
+    }
 
     public function tenant()
     {
@@ -38,18 +58,36 @@ class Rental extends Model
     {
         return $this->hasMany(Payment::class, 'rental_id');
     }
+
+    public function scopeVisibleTo($query, User $user)
+    {
+        if (! $user->isStaff()) {
+            return $query;
+        }
+
+        if (! $user->wilayah_id) {
+            return $query->whereRaw('1 = 0');
+        }
+
+        return $query->whereHas('asset', function ($assetQuery) use ($user) {
+            $assetQuery->where('wilayah_id', $user->wilayah_id);
+        });
+    }
+
     public static function generateContractNumber(): string
     {
-        $year = now()->format('Y');
-        $month = now()->format('m');
+        $now = now();
+        $number = DocumentSequence::next('contract', $now->format('Y-m'));
 
-        $lastRental = self::latest('id')->first();
+        return sprintf('CTR-%s-%s-%05d', $now->format('Y'), $now->format('m'), $number);
+    }
 
-        $number = $lastRental
-            ? ((int) substr($lastRental->contract_number, -5)) + 1
-            : 1;
+    public static function previewContractNumber(): string
+    {
+        $now = now();
+        $number = DocumentSequence::preview('contract', $now->format('Y-m'));
 
-        return sprintf('CTR-%s-%s-%05d', $year, $month, $number);
+        return sprintf('CTR-%s-%s-%05d', $now->format('Y'), $now->format('m'), $number);
     }
 
     public static function syncStatuses(): void

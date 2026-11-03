@@ -28,15 +28,23 @@
                 </div>
                 <div>
                     <p class="text-sm text-gray-500">Invoice Amount</p>
-                    <p class="font-semibold">{{ number_format($payment->invoice_amount, 2) }}</p>
+                    <p class="font-semibold">{{ idr($payment->invoice_amount) }}</p>
                 </div>
                 <div>
                     <p class="text-sm text-gray-500">Paid Amount</p>
-                    <p class="font-semibold">{{ number_format($payment->paid_amount, 2) }}</p>
+                    <p class="font-semibold">{{ idr($payment->paid_amount) }}</p>
+                </div>
+                <div>
+                    <p class="text-sm text-gray-500">Penalty</p>
+                    <p class="font-semibold">{{ idr($payment->penalty) }}</p>
+                </div>
+                <div>
+                    <p class="text-sm text-gray-500">Total Payment</p>
+                    <p class="font-semibold">{{ idr($payment->total_payment) }}</p>
                 </div>
                 <div>
                     <p class="text-sm text-gray-500">Remaining Amount</p>
-                    <p class="font-semibold">{{ number_format($payment->remaining_amount, 2) }}</p>
+                    <p class="font-semibold">{{ idr($payment->remaining_amount) }}</p>
                 </div>
                 <div>
                     <p class="text-sm text-gray-500">Due Date</p>
@@ -51,7 +59,8 @@
                 <div class="grid md:grid-cols-2 gap-4">
                     <div>
                         <label class="block text-sm font-medium text-gray-700">Paid Amount</label>
-                        <input type="number" step="0.01" name="paid_amount" value="{{ old('paid_amount', $payment->paid_amount) }}" class="mt-1 w-full border rounded-lg px-3 py-2">
+                        <input type="number" step="0.01" min="0" max="{{ $payment->invoice_amount }}" name="paid_amount" value="{{ old('paid_amount', $payment->paid_amount) }}" class="mt-1 w-full border rounded-lg px-3 py-2">
+                        <p class="mt-1 text-xs text-gray-500">Enter the cumulative rental amount paid. Any penalty is added separately to Total Payment.</p>
                     </div>
                     <div>
                         <label class="block text-sm font-medium text-gray-700">Payment Date</label>
@@ -67,6 +76,14 @@
                         </select>
                     </div>
                 </div>
+
+                @error('paid_amount')
+                    <p class="text-sm text-red-600">{{ $message }}</p>
+                @enderror
+
+                @error('payment_date')
+                    <p class="text-sm text-red-600">{{ $message }}</p>
+                @enderror
 
                 <div class="flex justify-end">
                     <button type="submit" class="bg-blue-600 hover:bg-blue-700 text-white px-4 py-2 rounded-lg">Save Payment</button>

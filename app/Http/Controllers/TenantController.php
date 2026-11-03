@@ -11,7 +11,7 @@ class TenantController extends Controller
 {
     public function index(Request $request)
     {
-        $query = Tenant::query();
+        $query = Tenant::query()->visibleTo($request->user());
 
         if ($request->filled('search')) {
             $query->where(function ($q) use ($request) {
@@ -32,20 +32,37 @@ class TenantController extends Controller
 
     public function show(Tenant $tenant)
     {
-        $tenant->load('rentals.asset');
+        $this->ensureAccessible($tenant);
+
+        $tenant->load([
+            'rentals' => fn ($query) => $query
+                ->visibleTo(request()->user())
+                ->with([
+                    'assetWithTrashed',
+                    'payments' => fn ($q) => $q->orderBy('due_date'),
+                ])
+                ->orderByDesc('start_date'),
+        ]);
 
         return view('tenant.show', compact('tenant'));
     }
 
     public function edit(Tenant $tenant)
     {
-        $assets = Asset::orderBy('asset_name')->get();
+        $this->ensureAccessible($tenant);
+
+        $assets = Asset::query()
+            ->when(request()->user()->isStaff(), fn ($query) => $query->where('wilayah_id', request()->user()->wilayah_id))
+            ->orderBy('asset_name')
+            ->get();
 
         return view('tenant.edit', compact('tenant', 'assets'));
     }
 
     public function update(UpdateTenantRequest $request, Tenant $tenant)
     {
+        $this->ensureAccessible($tenant);
+
         $tenant->update([
             'tenant_code' => $request->tenant_code,
             'name' => $request->name,
@@ -65,10 +82,29 @@ class TenantController extends Controller
 
     public function destroy(Tenant $tenant)
     {
+        $this->ensureAccessible($tenant);
+
+        $hasActiveRental = $tenant->rentals()->where('status', 'Active')->exists();
+
+        if ($hasActiveRental) {
+            return redirect()
+                ->route('tenant.show', $tenant)
+                ->withErrors(['delete' => 'This tenant cannot be deleted because they have an active rental contract.']);
+        }
+
         $tenant->delete();
 
         return redirect()
             ->route('tenant.index')
             ->with('success', 'Tenant deleted successfully.');
+    }
+
+    private function ensureAccessible(Tenant $tenant): void
+    {
+        $user = request()->user();
+
+        if ($user->isStaff() && ! Tenant::query()->visibleTo($user)->whereKey($tenant->id)->exists()) {
+            abort(403);
+        }
     }
 }

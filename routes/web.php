@@ -32,7 +32,7 @@ Route::middleware('auth')->group(function () {
     Route::resource('asset', AssetController::class);
     Route::resource('tenant', TenantController::class);
     Route::resource('rental', RentalController::class);
-    Route::resource('payment', PaymentController::class)->except(['show']);
+    Route::resource('payment', PaymentController::class);
 
     Route::middleware('admin')->group(function () {
         Route::resource('asset-category', AssetCategoryController::class);

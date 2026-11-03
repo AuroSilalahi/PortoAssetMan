@@ -2,6 +2,7 @@
 
 use App\Models\Asset;
 use App\Models\AssetCategory;
+use App\Models\Payment;
 use App\Models\Rental;
 use App\Models\Tenant;
 use App\Models\User;
@@ -85,6 +86,46 @@ test('login triggers status synchronization', function () {
         ->and($this->asset->fresh()->status)->toBe('Available');
 });
 
+test('admin login refreshes overdue payment statuses', function () {
+    $user = User::factory()->create([
+        'email' => 'admin@test.com',
+        'password' => bcrypt('password123'),
+        'status' => 'active',
+        'role' => User::ROLE_ADMIN,
+    ]);
+
+    $rental = Rental::create([
+        'asset_id' => $this->asset->id,
+        'tenant_id' => $this->tenant->id,
+        'contract_number' => 'CTR-2025-01-00003',
+        'billing_cycle' => 'Monthly',
+        'start_date' => now()->subMonths(2)->toDateString(),
+        'end_date' => now()->addMonth()->toDateString(),
+        'price' => 1000,
+        'deposit' => 0,
+        'status' => 'Active',
+    ]);
+
+    $payment = Payment::create([
+        'rental_id' => $rental->id,
+        'invoice_number' => 'INV-2025-01-00001',
+        'due_date' => now()->subDays(8)->toDateString(),
+        'invoice_amount' => 1000,
+        'paid_amount' => 0,
+        'penalty' => 0,
+        'remaining_amount' => 1000,
+        'status' => 'Unpaid',
+    ]);
+
+    $this->post('/login', [
+        'email' => 'admin@test.com',
+        'password' => 'password123',
+    ])->assertRedirect('/dashboard');
+
+    expect($payment->fresh()->status)->toBe('Overdue')
+        ->and((float) $payment->fresh()->penalty)->toBe(50.0);
+});
+
 test('creating rental with past end date sets status to Finished and asset remains Available', function () {
     $user = User::factory()->create([
         'role' => User::ROLE_ADMIN,
@@ -110,4 +151,46 @@ test('creating rental with past end date sets status to Finished and asset remai
 
     expect($createdRental->status)->toBe('Finished')
         ->and($this->asset->fresh()->status)->toBe('Available');
+});
+
+test('each manually created renewal receives a separate invoice due on its rental end date', function () {
+    $user = User::factory()->create([
+        'role' => User::ROLE_ADMIN,
+    ]);
+
+    $this->asset->update(['status' => 'Available']);
+
+    $firstEndDate = now()->subDay()->toDateString();
+    $secondEndDate = now()->addMonth()->toDateString();
+
+    $this->actingAs($user)->post(route('rental.store'), [
+        'asset_id' => $this->asset->id,
+        'use_existing_tenant' => 1,
+        'existing_tenant_id' => $this->tenant->id,
+        'billing_cycle' => 'Monthly',
+        'price' => 1500000,
+        'deposit' => 0,
+        'start_date' => now()->subMonth()->toDateString(),
+        'end_date' => $firstEndDate,
+        'receive_payment' => 0,
+    ])->assertRedirect(route('rental.index'));
+
+    $this->actingAs($user)->post(route('rental.store'), [
+        'asset_id' => $this->asset->id,
+        'use_existing_tenant' => 1,
+        'existing_tenant_id' => $this->tenant->id,
+        'billing_cycle' => 'Monthly',
+        'price' => 1600000,
+        'deposit' => 0,
+        'start_date' => now()->toDateString(),
+        'end_date' => $secondEndDate,
+        'receive_payment' => 0,
+    ])->assertRedirect(route('rental.index'));
+
+    $payments = Payment::query()->orderBy('id')->get();
+
+    expect($payments)->toHaveCount(2)
+        ->and($payments[0]->due_date->toDateString())->toBe($firstEndDate)
+        ->and($payments[1]->due_date->toDateString())->toBe($secondEndDate)
+        ->and($payments[0]->invoice_number)->not->toBe($payments[1]->invoice_number);
 });

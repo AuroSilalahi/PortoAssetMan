@@ -82,6 +82,6 @@ return new class extends Migration {
      */
     public function down(): void
     {
-        Schema::dropIfExists('pembayarans');
+        Schema::dropIfExists('t_pembayaran');
     }
 };

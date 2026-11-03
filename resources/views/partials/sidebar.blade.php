@@ -88,7 +88,7 @@
 
             <div class="text-sm text-gray-400">
 
-                {{ auth()->user()->isAdmin() ? 'Admin' : 'Staff' }}
+                {{ auth()->user()->isMasterAdmin() ? 'Master Admin' : (auth()->user()->isAdmin() ? 'Admin' : 'Staff') }}
 
             </div>
 

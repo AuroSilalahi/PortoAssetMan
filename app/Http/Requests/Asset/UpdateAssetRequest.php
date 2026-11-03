@@ -2,35 +2,53 @@
 
 namespace App\Http\Requests\Asset;
 
-use Illuminate\Foundation\Http\FormRequest;
+use Illuminate\Database\Eloquent\Model;
 use Illuminate\Validation\Rule;
+use Illuminate\Validation\Validator;
 
-class UpdateAssetRequest extends FormRequest
+/**
+ * Same rules as StoreAssetRequest (same tables, same limits), except:
+ *  - asset_code is required and ignores the asset being edited
+ *  - existing photos count toward the maximum
+ */
+class UpdateAssetRequest extends StoreAssetRequest
 {
-    public function authorize(): bool
-    {
-        return true;
-    }
-
     public function rules(): array
     {
-        return [
+        $asset = $this->route('asset');
+        $ignoreId = $asset instanceof Model ? $asset->getKey() : $asset;
+
+        return array_merge(parent::rules(), [
             'asset_code' => [
                 'required',
                 'string',
                 'max:50',
-                Rule::unique('m_aset', 'asset_code')->ignore($this->asset),
+                Rule::unique('m_aset', 'asset_code')->ignore($ignoreId),
             ],
-            'asset_name' => 'required|string|max:150',
-            'asset_cat_id' => 'required|exists:r_asset_catg,id',
-            'wilayah_id' => 'required|exists:r_wilayah,id',
-            'address' => 'required|string',
-            'latitude' => 'nullable|numeric|between:-90,90',
-            'longitude' => 'nullable|numeric|between:-180,180',
-            'status' => 'required|in:Available,Occupied,Maintenance,Reserved',
-            'purchase_date' => 'nullable|date',
-            'acquisition_value' => 'nullable|numeric|min:0',
-            'notes' => 'nullable|string',
-        ];
+        ]);
+    }
+
+    public function withValidator(Validator $validator): void
+    {
+        $validator->after(function (Validator $validator) {
+            $asset = $this->route('asset');
+
+            if (! $asset instanceof Model) {
+                return;
+            }
+
+            $incoming = count($this->file('photos', []));
+            $existing = $asset->photos()->count();
+
+            if ($incoming > 0 && $existing + $incoming > self::MAX_PHOTOS) {
+                $slots = max(self::MAX_PHOTOS - $existing, 0);
+
+                $validator->errors()->add(
+                    'photos',
+                    "This asset can have at most " . self::MAX_PHOTOS . " photos. "
+                    . "It already has {$existing}, so you can add {$slots} more."
+                );
+            }
+        });
     }
 }
