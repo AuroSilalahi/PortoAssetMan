@@ -32,8 +32,12 @@ Route::middleware('auth')->group(function () {
     Route::resource('asset', AssetController::class);
     Route::resource('tenant', TenantController::class);
     Route::resource('rental', RentalController::class);
-    Route::resource('payment', PaymentController::class);
-
+    Route::get('payment/{payment}/quote', [PaymentController::class, 'quote'])
+        ->name('payment.quote');
+    Route::post('payment/{payment}/transactions', [PaymentController::class, 'storeTransaction'])
+        ->name('payment.transactions.store');
+    Route::resource('payment', PaymentController::class)
+        ->only(['index', 'show']);
     Route::middleware('admin')->group(function () {
         Route::resource('asset-category', AssetCategoryController::class);
     });

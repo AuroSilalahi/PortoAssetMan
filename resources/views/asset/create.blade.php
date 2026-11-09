@@ -115,9 +115,17 @@
 
                             <div>
                                 <label class="block mb-2 text-sm font-medium text-slate-700">Acquisition Value</label>
-                                <input type="number" step="0.01" name="acquisition_value"
-                                    value="{{ old('acquisition_value') }}"
-                                    class="w-full rounded-xl border border-slate-300 bg-white px-4 py-3 text-slate-900 focus:border-blue-500 focus:ring-2 focus:ring-blue-200 transition">
+                                <div class="flex">
+                                    <span class="inline-flex items-center rounded-l-xl border border-r-0 border-slate-300 bg-slate-100 px-4 text-slate-700">
+                                        Rp
+                                    </span>
+                                    <input type="text" inputmode="numeric" id="acquisition_value" name="acquisition_value"
+                                        value="{{ old('acquisition_value') }}"
+                                        class="w-full rounded-r-xl border border-slate-300 bg-white px-4 py-3 text-slate-900 focus:border-blue-500 focus:ring-2 focus:ring-blue-200 transition">
+                                </div>
+                                @error('acquisition_value')
+                                    <p class="text-sm text-red-600 mt-2">{{ $message }}</p>
+                                @enderror
                             </div>
 
                             <div>
@@ -172,3 +180,21 @@
     </div>
 
 @endsection
+
+@push('scripts')
+    <script>
+        document.addEventListener('DOMContentLoaded', () => {
+            const acquisitionValue = document.getElementById('acquisition_value');
+
+            if (! acquisitionValue) return;
+
+            const formatRupiah = () => {
+                const value = acquisitionValue.value.replace(/\D/g, '');
+                acquisitionValue.value = value ? Number(value).toLocaleString('id-ID') : '';
+            };
+
+            acquisitionValue.addEventListener('input', formatRupiah);
+            formatRupiah();
+        });
+    </script>
+@endpush

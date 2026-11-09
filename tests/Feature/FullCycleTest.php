@@ -224,11 +224,11 @@ describe('Scenario 4 — Partial then full payment on the same invoice', functio
             'status'           => 'Unpaid',
         ]);
 
-        // Step 1: Partial payment
-        $this->actingAs($admin)->put(route('payment.update', $payment), [
-            'paid_amount'    => 800_000,
+        // Step 1: Partial payment of 800,000
+        $this->actingAs($admin)->post(route('payment.transactions.store', $payment), [
+            'amount'         => 800_000,
             'payment_method' => 'Cash',
-            'payment_date'   => now()->toDateString(),
+            'paid_on'        => now()->toDateString(),
         ])->assertRedirect();
 
         $payment->refresh();
@@ -237,20 +237,21 @@ describe('Scenario 4 — Partial then full payment on the same invoice', functio
             ->and((float) $payment->paid_amount)->toBe(800_000.0)
             ->and((float) $payment->remaining_amount)->toBe(1_000_000.0);
 
-        // Step 2: Top-up to full
-        $this->actingAs($admin)->put(route('payment.update', $payment), [
-            'paid_amount'    => 1_800_000,
+        // Step 2: Pay the remaining 1,000,000
+        $this->actingAs($admin)->post(route('payment.transactions.store', $payment), [
+            'amount'         => 1_000_000,
             'payment_method' => 'Transfer',
-            'payment_date'   => now()->toDateString(),
+            'paid_on'        => now()->toDateString(),
         ])->assertRedirect();
 
-        expect(Payment::count())->toBe(1); // no duplicate rows
+        expect(Payment::count())->toBe(1); // no duplicate invoice rows
 
         $payment->refresh();
 
         expect($payment->status)->toBe('Paid')
             ->and((float) $payment->paid_amount)->toBe(1_800_000.0)
-            ->and((float) $payment->remaining_amount)->toBe(0.0);
+            ->and((float) $payment->remaining_amount)->toBe(0.0)
+            ->and($payment->transactions)->toHaveCount(2); // every payment is kept in the history
     });
 
 });
@@ -261,7 +262,7 @@ describe('Scenario 4 — Partial then full payment on the same invoice', functio
 
 describe('Scenario 5 — Payment becomes overdue then is settled', function () {
 
-    it('applies a 5% penalty after the grace period and records settlement', function () {
+    it('charges 1% of the price per late day and needs the penalty paid to settle', function () {
         ['admin' => $admin, 'asset1' => $asset1, 'tenant' => $tenant] = bootstrapCycle();
 
         $rental = Rental::create([
@@ -271,18 +272,18 @@ describe('Scenario 5 — Payment becomes overdue then is settled', function () {
             'tenant_name_snapshot' => $tenant->name,
             'contract_number'      => 'CTR-CYC-003',
             'billing_cycle'        => 'Monthly',
-            'start_date'           => now()->subMonths(2)->toDateString(),
+            'start_date'           => now()->subDays(10)->toDateString(),
             'end_date'             => now()->addMonth()->toDateString(),
             'price'                => 2_000_000,
             'deposit'              => 0,
             'status'               => 'Active',
         ]);
 
-        // Due 8 days ago — Monthly grace is 7 days → overdue
+        // Started 10 days ago — Monthly grace is 7 days → 3 late days → 3% penalty
         $payment = Payment::create([
             'rental_id'        => $rental->id,
             'invoice_number'   => 'INV-CYC-003',
-            'due_date'         => now()->subDays(8)->toDateString(),
+            'due_date'         => now()->subDays(3)->toDateString(),
             'invoice_amount'   => 2_000_000,
             'paid_amount'      => 0,
             'penalty'          => 0,
@@ -296,14 +297,26 @@ describe('Scenario 5 — Payment becomes overdue then is settled', function () {
         $payment->refresh();
 
         expect($payment->status)->toBe('Overdue')
-            ->and((float) $payment->penalty)->toBe(100_000.0)           // 5% of 2,000,000
-            ->and((float) $payment->remaining_amount)->toBe(2_100_000.0);
+            ->and((float) $payment->penalty)->toBe(60_000.0)            // 3% of 2,000,000
+            ->and((float) $payment->remaining_amount)->toBe(2_060_000.0);
 
-        // Tenant settles the full amount including penalty
-        $this->actingAs($admin)->put(route('payment.update', $payment), [
-            'paid_amount'    => 2_000_000,
+        // Tenant pays the full price first: the penalty stops growing but is still owed
+        $this->actingAs($admin)->post(route('payment.transactions.store', $payment), [
+            'amount'         => 2_000_000,
             'payment_method' => 'QRIS',
-            'payment_date'   => now()->toDateString(),
+            'paid_on'        => now()->toDateString(),
+        ])->assertRedirect();
+
+        $payment->refresh();
+
+        expect($payment->status)->toBe('Overdue')
+            ->and((float) $payment->remaining_amount)->toBe(60_000.0);
+
+        // Tenant then settles the penalty
+        $this->actingAs($admin)->post(route('payment.transactions.store', $payment), [
+            'amount'         => 60_000,
+            'payment_method' => 'QRIS',
+            'paid_on'        => now()->toDateString(),
         ])->assertRedirect();
 
         $payment->refresh();
@@ -330,7 +343,7 @@ describe('Scenario 6 — No payment, rental invoice goes overdue', function () {
             'tenant_name_snapshot' => $tenant->name,
             'contract_number'      => 'CTR-CYC-004',
             'billing_cycle'        => 'Monthly',
-            'start_date'           => now()->subMonth()->toDateString(),
+            'start_date'           => now()->subDays(10)->toDateString(), // Monthly grace 7 days → 3 late days
             'end_date'             => now()->addMonth()->toDateString(),
             'price'                => 1_200_000,
             'deposit'              => 0,
@@ -340,7 +353,7 @@ describe('Scenario 6 — No payment, rental invoice goes overdue', function () {
         $payment = Payment::create([
             'rental_id'        => $rental->id,
             'invoice_number'   => 'INV-CYC-004',
-            'due_date'         => now()->subDays(10)->toDateString(),
+            'due_date'         => now()->subDays(3)->toDateString(),
             'invoice_amount'   => 1_200_000,
             'paid_amount'      => 0,
             'penalty'          => 0,
@@ -353,8 +366,8 @@ describe('Scenario 6 — No payment, rental invoice goes overdue', function () {
         $payment->refresh();
 
         expect($payment->status)->toBe('Overdue')
-            ->and((float) $payment->penalty)->toBe(60_000.0)   // 5% of 1,200,000
-            ->and((float) $payment->remaining_amount)->toBe(1_260_000.0);
+            ->and((float) $payment->penalty)->toBe(36_000.0)   // 3 late days x 1% of 1,200,000
+            ->and((float) $payment->remaining_amount)->toBe(1_236_000.0);
     });
 
 });
@@ -485,7 +498,7 @@ describe('Scenario 8 — Soft-deleted tenant name persists in asset history', fu
 
 describe('Scenario 9 — Overpayment is always rejected', function () {
 
-    it('rejects paid_amount > invoice_amount on payment update', function () {
+    it('rejects an amount above what is owed on the record-payment route', function () {
         ['admin' => $admin, 'asset1' => $asset1, 'tenant' => $tenant] = bootstrapCycle();
 
         $rental = Rental::create([
@@ -515,12 +528,12 @@ describe('Scenario 9 — Overpayment is always rejected', function () {
         ]);
 
         $this->actingAs($admin)
-            ->put(route('payment.update', $payment), [
-                'paid_amount'    => 1_500_000, // over the 1,000,000 invoice
+            ->post(route('payment.transactions.store', $payment), [
+                'amount'         => 1_500_000, // over the 1,000,000 owed
                 'payment_method' => 'Cash',
-                'payment_date'   => now()->toDateString(),
+                'paid_on'        => now()->toDateString(),
             ])
-            ->assertSessionHasErrors('paid_amount');
+            ->assertSessionHasErrors('amount');
 
         expect((float) $payment->fresh()->paid_amount)->toBe(0.0);
     });

@@ -11,6 +11,7 @@ use Carbon\Carbon;
 use Illuminate\Http\Request;
 use Illuminate\Support\Arr;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Storage;
 
 class RentalController extends Controller
 {
@@ -100,104 +101,132 @@ class RentalController extends Controller
 
         $validated = $request->validated();
 
-        DB::transaction(function () use ($asset, $request, $user, $validated) {
-            if ($validated['use_existing_tenant']) {
-                $tenant = Tenant::query()
-                    ->visibleTo($user)
-                    ->findOrFail($validated['existing_tenant_id']);
-            } else {
-                $tenantData = Arr::only($validated, [
-                    'name',
-                    'nik',
-                    'phone',
-                    'email',
-                    'address',
-                    'npwp',
-                    'emergency_contact',
-                    'notes',
-                ]);
+        // Resolve an existing tenant up front (this also enforces regional visibility)
+        // so a renewal can be checked for unpaid balances before anything is written.
+        $existingTenant = null;
 
-                $tenantData['tenant_code'] = Tenant::generateCode();
+        if ($validated['use_existing_tenant']) {
+            $existingTenant = Tenant::query()
+                ->visibleTo($user)
+                ->findOrFail($validated['existing_tenant_id']);
 
-                $tenant = Tenant::create($tenantData);
-            }
+            if (Payment::BLOCK_NEW_RENTAL_WITH_ARREARS) {
+                $arrears = Payment::outstandingForTenant($existingTenant->id);
 
-            $rentalData = Arr::only($validated, [
-                'asset_id',
-                'billing_cycle',
-                'start_date',
-                'end_date',
-                'price',
-                'deposit',
-            ]);
+                if ($arrears->isNotEmpty()) {
+                    $total = (float) $arrears->sum('remaining_amount');
 
-            $rentalData['tenant_id'] = $tenant->id;
-            $rentalData['tenant_name_snapshot'] = $tenant->name;
-            $rentalData['asset_name_snapshot'] = $asset->asset_name;
-            $rentalData['contract_number'] = Rental::generateContractNumber();
-            $rentalData['deposit'] = $rentalData['deposit'] ?? 0;
-
-            $isPast = Carbon::parse($rentalData['end_date'])->lt(Carbon::today());
-            $rentalData['status'] = $isPast ? 'Finished' : 'Active';
-
-            $rental = Rental::create($rentalData);
-
-            $dueDate = Carbon::parse($rental->end_date);
-
-            $penalty = 0;
-            $invoiceAmount = $rental->price + $penalty;
-            $paidAmount = 0;
-            $paymentDate = null;
-            $paymentMethod = null;
-            $paymentProof = null;
-
-            if ($validated['receive_payment']) {
-                $paidAmount = $validated['paid_amount'];
-
-                if ($paidAmount > 0) {
-                    $paymentDate = $validated['payment_date'];
-                    $paymentMethod = $validated['payment_method'];
-
-                    if ($request->hasFile('payment_proof')) {
-                        $paymentProof = $request
-                            ->file('payment_proof')
-                            ->store('payment-proof', 'public');
-                    }
+                    return back()
+                        ->withInput()
+                        ->withErrors([
+                            'existing_tenant_id' => sprintf(
+                                'This tenant still owes Rp %s on %d unpaid %s (including penalties). '
+                                .'Record that payment first, then create the new contract.',
+                                number_format($total, 0, ',', '.'),
+                                $arrears->count(),
+                                $arrears->count() === 1 ? 'invoice' : 'invoices'
+                            ),
+                        ]);
                 }
             }
+        }
 
-            $remainingAmount = max($invoiceAmount - $paidAmount, 0);
+        $storedProof = null;
 
-            if ($paidAmount === 0) {
-                $status = 'Unpaid';
-            } elseif ($paidAmount < $invoiceAmount) {
-                $status = 'Partial';
-            } else {
-                $status = 'Paid';
+        try {
+            DB::transaction(function () use ($asset, $request, $user, $validated, $existingTenant, &$storedProof) {
+                $tenant = $existingTenant ?? Tenant::create(
+                    Arr::only($validated, [
+                        'name',
+                        'nik',
+                        'phone',
+                        'email',
+                        'address',
+                        'npwp',
+                        'emergency_contact',
+                        'notes',
+                    ]) + ['tenant_code' => Tenant::generateCode()]
+                );
+
+                $rentalData = Arr::only($validated, [
+                    'asset_id',
+                    'billing_cycle',
+                    'start_date',
+                    'end_date',
+                    'price',
+                    'deposit',
+                ]);
+
+                $rentalData['tenant_id'] = $tenant->id;
+                $rentalData['tenant_name_snapshot'] = $tenant->name;
+                $rentalData['asset_name_snapshot'] = $asset->asset_name;
+                $rentalData['contract_number'] = Rental::generateContractNumber();
+                $rentalData['deposit'] = $rentalData['deposit'] ?? 0;
+
+                $isPast = Carbon::parse($rentalData['end_date'])->lt(Carbon::today());
+                $rentalData['status'] = $isPast ? 'Finished' : 'Active';
+
+                $rental = Rental::create($rentalData);
+
+                // One invoice per contract. The penalty-free period runs from the rental
+                // start date (the billing date), so due_date is the last free day.
+                $lastFreeDay = Carbon::parse($rental->start_date)
+                    ->addDays(Payment::graceDaysFor($rental->billing_cycle));
+
+                $payment = Payment::create([
+                    'rental_id' => $rental->id,
+                    'invoice_number' => Payment::generateInvoiceNumber(),
+                    'due_date' => $lastFreeDay,
+                    'invoice_amount' => $rental->price,
+                    'paid_amount' => 0,
+                    'penalty' => 0,
+                    'total_payment' => $rental->price,
+                    'remaining_amount' => $rental->price,
+                    'status' => 'Unpaid',
+                ]);
+
+                // A contract entered after the fact may already be late.
+                $payment->setRelation('rental', $rental);
+                $payment->refreshOverdueStatus();
+
+                $amount = (float) ($validated['paid_amount'] ?? 0);
+
+                if (! empty($validated['receive_payment']) && $amount > 0) {
+                    if ($request->hasFile('payment_proof')) {
+                        $storedProof = $request
+                            ->file('payment_proof')
+                            ->store('payment-proof', 'public');
+
+                        $payment->update(['payment_proof' => $storedProof]);
+                    }
+
+                    $payment->recordPayment(
+                        $amount,
+                        Carbon::parse($validated['payment_date'] ?? Carbon::today()),
+                        $validated['payment_method'] ?? null,
+                        $storedProof,
+                        $user->id,
+                        'Initial payment',
+                        'paid_amount',
+                        'payment_date',
+                    );
+                }
+
+                if ($rentalData['status'] === 'Active') {
+                    Asset::whereKey($asset->id)
+                        ->update([
+                            'status' => 'Occupied',
+                        ]);
+                }
+            });
+        } catch (\Throwable $e) {
+            // The database work is rolled back; do not leave an orphaned proof file behind.
+            if ($storedProof) {
+                Storage::disk('public')->delete($storedProof);
             }
 
-            Payment::create([
-                'rental_id' => $rental->id,
-                'invoice_number' => Payment::generateInvoiceNumber(),
-                'due_date' => $dueDate,
-                'payment_date' => $paymentDate,
-                'invoice_amount' => $invoiceAmount,
-                'paid_amount' => $paidAmount,
-                'penalty' => $penalty,
-                'total_payment' => $paidAmount + $penalty,
-                'remaining_amount' => $remainingAmount,
-                'payment_method' => $paymentMethod,
-                'payment_proof' => $paymentProof,
-                'status' => $status,
-            ]);
-
-            if ($rentalData['status'] === 'Active') {
-                Asset::whereKey($asset->id)
-                    ->update([
-                        'status' => 'Occupied',
-                    ]);
-            }
-        });
+            throw $e;
+        }
 
         return redirect()
             ->route('rental.index')

@@ -19,9 +19,16 @@ class StoreAssetRequest extends FormRequest
     protected function prepareForValidation(): void
     {
         $code = $this->input('asset_code');
+        $acquisitionValue = $this->input('acquisition_value');
 
         if (is_string($code)) {
             $this->merge(['asset_code' => trim($code)]);
+        }
+
+        if (is_string($acquisitionValue)) {
+            $this->merge([
+                'acquisition_value' => str_replace('.', '', $acquisitionValue),
+            ]);
         }
     }
 

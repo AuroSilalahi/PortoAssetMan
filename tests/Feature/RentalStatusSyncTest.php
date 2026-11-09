@@ -99,7 +99,8 @@ test('admin login refreshes overdue payment statuses', function () {
         'tenant_id' => $this->tenant->id,
         'contract_number' => 'CTR-2025-01-00003',
         'billing_cycle' => 'Monthly',
-        'start_date' => now()->subMonths(2)->toDateString(),
+        // Monthly grace is 7 days: started 10 days ago → 3 late days
+        'start_date' => now()->subDays(10)->toDateString(),
         'end_date' => now()->addMonth()->toDateString(),
         'price' => 1000,
         'deposit' => 0,
@@ -109,7 +110,7 @@ test('admin login refreshes overdue payment statuses', function () {
     $payment = Payment::create([
         'rental_id' => $rental->id,
         'invoice_number' => 'INV-2025-01-00001',
-        'due_date' => now()->subDays(8)->toDateString(),
+        'due_date' => now()->subDays(3)->toDateString(),
         'invoice_amount' => 1000,
         'paid_amount' => 0,
         'penalty' => 0,
@@ -123,7 +124,7 @@ test('admin login refreshes overdue payment statuses', function () {
     ])->assertRedirect('/dashboard');
 
     expect($payment->fresh()->status)->toBe('Overdue')
-        ->and((float) $payment->fresh()->penalty)->toBe(50.0);
+        ->and((float) $payment->fresh()->penalty)->toBe(30.0);   // 3 late days x 1% of 1,000
 });
 
 test('creating rental with past end date sets status to Finished and asset remains Available', function () {
@@ -153,16 +154,17 @@ test('creating rental with past end date sets status to Finished and asset remai
         ->and($this->asset->fresh()->status)->toBe('Available');
 });
 
-test('each manually created renewal receives a separate invoice due on its rental end date', function () {
+test('each manually created renewal receives a separate invoice due after its own grace period', function () {
     $user = User::factory()->create([
         'role' => User::ROLE_ADMIN,
     ]);
 
     $this->asset->update(['status' => 'Available']);
 
-    $firstEndDate = now()->subDay()->toDateString();
-    $secondEndDate = now()->addMonth()->toDateString();
+    $firstStart = now()->subMonth()->toDateString();
+    $secondStart = now()->toDateString();
 
+    // First contract, paid in full on its start date so the tenant owes nothing.
     $this->actingAs($user)->post(route('rental.store'), [
         'asset_id' => $this->asset->id,
         'use_existing_tenant' => 1,
@@ -170,11 +172,15 @@ test('each manually created renewal receives a separate invoice due on its renta
         'billing_cycle' => 'Monthly',
         'price' => 1500000,
         'deposit' => 0,
-        'start_date' => now()->subMonth()->toDateString(),
-        'end_date' => $firstEndDate,
-        'receive_payment' => 0,
+        'start_date' => $firstStart,
+        'end_date' => now()->subDay()->toDateString(),
+        'receive_payment' => 1,
+        'paid_amount' => 1500000,
+        'payment_date' => $firstStart,
+        'payment_method' => 'Cash',
     ])->assertRedirect(route('rental.index'));
 
+    // Renewal
     $this->actingAs($user)->post(route('rental.store'), [
         'asset_id' => $this->asset->id,
         'use_existing_tenant' => 1,
@@ -182,15 +188,20 @@ test('each manually created renewal receives a separate invoice due on its renta
         'billing_cycle' => 'Monthly',
         'price' => 1600000,
         'deposit' => 0,
-        'start_date' => now()->toDateString(),
-        'end_date' => $secondEndDate,
+        'start_date' => $secondStart,
+        'end_date' => now()->addMonth()->toDateString(),
         'receive_payment' => 0,
     ])->assertRedirect(route('rental.index'));
 
     $payments = Payment::query()->orderBy('id')->get();
 
+    // due_date is the last penalty-free day: rental start date + 7 days (Monthly).
     expect($payments)->toHaveCount(2)
-        ->and($payments[0]->due_date->toDateString())->toBe($firstEndDate)
-        ->and($payments[1]->due_date->toDateString())->toBe($secondEndDate)
+        ->and($payments[0]->due_date->toDateString())
+        ->toBe(\Illuminate\Support\Carbon::parse($firstStart)->addDays(7)->toDateString())
+        ->and($payments[1]->due_date->toDateString())
+        ->toBe(\Illuminate\Support\Carbon::parse($secondStart)->addDays(7)->toDateString())
+        ->and($payments[0]->status)->toBe('Paid')
+        ->and($payments[1]->status)->toBe('Unpaid')
         ->and($payments[0]->invoice_number)->not->toBe($payments[1]->invoice_number);
 });
