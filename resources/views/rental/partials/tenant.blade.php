@@ -86,7 +86,7 @@
         <div>
 
             <label class="block mb-2 font-medium">
-                Tenant Name
+                Tenant Name <span class="text-red-500">*</span>
             </label>
 
             <input type="text" name="name" value="{{ old('name') }}" class="w-full rounded-lg border border-gray-300 bg-gray-50 px-3 py-2
@@ -105,7 +105,7 @@
         <div>
 
             <label class="block mb-2 font-medium">
-                NIK
+                NIK <span class="text-red-500">*</span>
             </label>
 
             <input type="tel" inputmode="numeric" maxlength="16" name="nik" value="{{ old('nik') }}" class="w-full rounded-lg border border-gray-300 bg-gray-50 px-3 py-2
@@ -122,21 +122,22 @@
 
         {{-- Phone --}}
         <div>
-            <label class="block mb-2 font-medium text-gray-700">
-                Phone
-            </label>
-            <div class="flex rounded-lg shadow-sm">
-                <!-- Country Code Prefix -->
-                <span
-                    class="inline-flex items-center px-4 rounded-l-lg border border-r-0 border-gray-300 bg-gray-100 text-gray-600 font-medium">
-                    +62
-                </span>
 
-                <!-- Phone Input Box -->
-                <input type="tel" inputmode="numeric" maxlength="13" name="phone" value="{{ old('phone') }}"
-                    class="block w-full min-w-0 flex-1 rounded-none rounded-r-lg border border-gray-300 bg-gray-50 px-3 py-2 text-gray-900 focus:border-blue-500 focus:ring-2 focus:ring-blue-200 focus:bg-white transition outline-none"
-                    placeholder="812345678">
-            </div>
+            <label class="block mb-2 font-medium">
+                Phone <span class="text-red-500">*</span>
+            </label>
+
+            <input type="tel" inputmode="numeric" maxlength="16" name="phone" value="{{ old('phone') }}"
+                placeholder="08123456789" class="w-full rounded-lg border border-gray-300 bg-gray-50 px-3 py-2
+                                                        focus:border-blue-500 focus:ring-2 focus:ring-blue-200
+                                                        focus:bg-white transition">
+
+            @error('phone')
+                <p class="text-red-500 text-sm mt-1">
+                    {{ $message }}
+                </p>
+            @enderror
+
         </div>
 
         {{-- Email --}}

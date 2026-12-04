@@ -6,12 +6,6 @@ use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
 
-/**
- * Place in database/migrations/.
- *
- * Adds an append-only history of money received per invoice, and the date the
- * rental price was fully covered (the penalty stops growing on that date).
- */
 return new class extends Migration
 {
     private const GRACE_DAYS = ['Weekly' => 3, 'Monthly' => 7, 'Yearly' => 30];
@@ -23,6 +17,8 @@ return new class extends Migration
             $table->foreignId('payment_id')->constrained('t_pembayaran')->restrictOnDelete();
             $table->date('paid_on');
             $table->decimal('amount', 15, 2);
+            $table->decimal('principal_amount', 15, 2)->default(0);
+            $table->decimal('penalty_amount', 15, 2)->default(0);
             $table->decimal('penalty_snapshot', 15, 2)->default(0);
             $table->unsignedInteger('late_days')->default(0);
             $table->string('payment_method', 50)->nullable();
@@ -49,14 +45,8 @@ return new class extends Migration
             $table->dropColumn('principal_settled_on');
         });
 
-        // Note: due_date values rewritten by backfill() are not restored.
     }
 
-    /**
-     * 1. due_date becomes "last day without penalty" = rental start_date + grace days.
-     * 2. Every payment that already has money gets one history row for that amount.
-     * 3. Invoices whose price was already covered remember the date it happened.
-     */
     private function backfill(): void
     {
         DB::table('t_pembayaran')->orderBy('id')->chunkById(200, function ($payments) {
@@ -73,10 +63,14 @@ return new class extends Migration
                 if ((float) $payment->paid_amount > 0) {
                     $paidOn = Carbon::parse($payment->payment_date ?? $payment->created_at)->toDateString();
 
+                    $principal = min((float) $payment->paid_amount, (float) $payment->invoice_amount);
+
                     DB::table('t_pembayaran_transaksi')->insert([
                         'payment_id'       => $payment->id,
                         'paid_on'          => $paidOn,
                         'amount'           => $payment->paid_amount,
+                        'principal_amount' => $principal,
+                        'penalty_amount'   => (float) $payment->paid_amount - $principal,
                         'penalty_snapshot' => 0,
                         'late_days'        => 0,
                         'payment_method'   => $payment->payment_method,

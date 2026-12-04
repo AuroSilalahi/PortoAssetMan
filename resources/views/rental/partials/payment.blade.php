@@ -8,7 +8,7 @@
 
         <label class="inline-flex items-center gap-2">
 
-            <input type="checkbox" id="receive_payment" name="receive_payment" value="1">
+            <input type="checkbox" id="receive_payment" name="receive_payment" value="1" {{ old('receive_payment') ? 'checked' : '' }}>
 
             <span>
                 Receive Payment Now
@@ -31,7 +31,7 @@
 
                 </label>
 
-                <input type="date" name="payment_date" value="{{ now()->format('Y-m-d') }}" class="w-full rounded-lg border border-gray-300 bg-gray-50 px-3 py-2
+                <input type="date" name="payment_date" value="{{ old('payment_date', now()->format('Y-m-d')) }}" class="w-full rounded-lg border border-gray-300 bg-gray-50 px-3 py-2
                                                     focus:border-blue-500 focus:ring-2 focus:ring-blue-200
                                                     focus:bg-white transition">
 
@@ -52,13 +52,13 @@
 
                     <option value="">Choose Method</option>
 
-                    <option value="Cash">Cash</option>
+                    <option value="Cash" @selected(old('payment_method') === 'Cash')>Cash</option>
 
-                    <option value="Transfer">Transfer</option>
+                    <option value="Transfer" @selected(old('payment_method') === 'Transfer')>Transfer</option>
 
-                    <option value="QRIS">QRIS</option>
+                    <option value="QRIS" @selected(old('payment_method') === 'QRIS')>QRIS</option>
 
-                    <option value="Virtual Account">
+                    <option value="Virtual Account" @selected(old('payment_method') === 'Virtual Account')>
                         Virtual Account
                     </option>
 
@@ -83,7 +83,7 @@
 
                     </span>
 
-                    <input type="text" id="paid_amount" name="paid_amount" class="w-full rounded-r-lg border border-gray-300 bg-gray-50 px-3 py-2
+                    <input type="text" id="paid_amount" name="paid_amount" value="{{ old('paid_amount') }}" class="w-full rounded-r-lg border border-gray-300 bg-gray-50 px-3 py-2
                                                     focus:border-blue-500 focus:ring-2 focus:ring-blue-200
                                                     focus:bg-white transition">
 

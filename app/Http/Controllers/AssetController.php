@@ -18,7 +18,6 @@ use Illuminate\Support\Facades\Storage;
 
 class AssetController extends Controller
 {
-    /** How many times to retry when two requests generate the same asset code. */
     private const CODE_RETRIES = 3;
 
     public function index(Request $request)
@@ -26,7 +25,6 @@ class AssetController extends Controller
         $user = Auth::user();
         $query = $this->visibleAssets();
 
-        // Search
         if ($request->filled('search')) {
             $query->where(function ($q) use ($request) {
                 $q->where('asset_code', 'like', '%' . $request->search . '%')
@@ -35,7 +33,6 @@ class AssetController extends Controller
             });
         }
 
-        // Filter wilayah (Admin / Master Admin only)
         if ($user->hasGlobalAccess() && $request->filled('wilayah')) {
             $query->where('wilayah_id', $request->wilayah);
         }
@@ -67,11 +64,9 @@ class AssetController extends Controller
 
         $data = $request->validated();
 
-        // Photos are handled separately from the asset columns.
         $photos = $request->file('photos', []);
         unset($data['photos']);
 
-        // Never trust a submitted wilayah ID for staff.
         if ($user->isStaff()) {
             $data['wilayah_id'] = $user->wilayah_id;
         }
@@ -81,7 +76,6 @@ class AssetController extends Controller
         try {
             $this->createAsset($data, $photos, $uploaded);
         } catch (\Throwable $e) {
-            // The database transaction is already rolled back; remove the S3 files too.
             $this->discardUploadedFiles($uploaded);
             $this->logStorageFailure('Asset creation or photo upload failed', $e, [
                 'asset_name' => $data['asset_name'] ?? null,
@@ -148,12 +142,10 @@ class AssetController extends Controller
 
         $data = $request->validated();
 
-        // Never trust a submitted wilayah ID for staff.
         if (Auth::user()->isStaff()) {
             $data['wilayah_id'] = Auth::user()->wilayah_id;
         }
 
-        // Photos are handled separately from the asset fields.
         $photos = $request->file('photos', []);
         unset($data['photos']);
 
@@ -199,14 +191,7 @@ class AssetController extends Controller
             ->with('success', 'Asset deleted successfully.');
     }
 
-    // ─────────────────────────────────────────────────────────────────────
-    // Helpers
-    // ─────────────────────────────────────────────────────────────────────
 
-    /**
-     * Assets the current user may see. Staff without an assigned region see nothing
-     * (a plain `where('wilayah_id', null)` would expose assets that have no region).
-     */
     private function visibleAssets(): Builder
     {
         $user = Auth::user();
@@ -244,14 +229,6 @@ class AssetController extends Controller
         );
     }
 
-    /**
-     * Create the asset (and its photos) in one transaction.
-     * When the code is auto-generated and two requests collide on the unique index,
-     * the whole attempt is retried with a fresh code.
-     *
-     * @param  array<int, \Illuminate\Http\UploadedFile>  $photos
-     * @param  array<int, string>  $uploaded  S3 paths written so far (by reference, for cleanup)
-     */
     private function createAsset(array $data, array $photos, array &$uploaded): Asset
     {
         $autoCode = blank($data['asset_code'] ?? null);
@@ -276,10 +253,6 @@ class AssetController extends Controller
         }
     }
 
-    /**
-     * Next sequential code for a category, e.g. "Kost#7".
-     * Soft-deleted assets are included so a deleted asset's code is never reused.
-     */
     private function nextAssetCode(int $categoryId): string
     {
         $category = AssetCategory::findOrFail($categoryId);
@@ -296,14 +269,6 @@ class AssetController extends Controller
         return $prefix . '#' . ($last + 1);
     }
 
-    /**
-     * Upload photos to S3 and record them. Any failure throws, so the caller's
-     * transaction rolls back. The first photo becomes primary only when the asset
-     * has no primary photo yet.
-     *
-     * @param  array<int, \Illuminate\Http\UploadedFile>  $files
-     * @param  array<int, string>  $uploaded
-     */
     private function storePhotos(Asset $asset, array $files, array &$uploaded): void
     {
         if ($files === []) {
@@ -335,7 +300,6 @@ class AssetController extends Controller
         }
     }
 
-    /** S3 is not transactional, so files from a rolled-back request are deleted by hand. */
     private function discardUploadedFiles(array $paths): void
     {
         if ($paths === []) {
@@ -354,7 +318,6 @@ class AssetController extends Controller
 
     private function logStorageFailure(string $message, \Throwable $e, array $context = []): void
     {
-        // Flysystem wraps the AWS exception, so walk the chain to find the real error code.
         $aws = null;
         for ($previous = $e; $previous !== null; $previous = $previous->getPrevious()) {
             if ($previous instanceof \Aws\Exception\AwsException) {

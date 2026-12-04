@@ -2,11 +2,14 @@
 
 namespace App\Http\Requests\Tenant;
 
+use Carbon\Carbon;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
 
 class StoreTenantRequest extends FormRequest
 {
+    use ValidatesTenantIdentity;
+
     public function authorize(): bool
     {
         return true;
@@ -16,20 +19,11 @@ class StoreTenantRequest extends FormRequest
     {
         $this->merge([
 
-            /*
-            |--------------------------------------------------------------------------
-            | Checkbox
-            |--------------------------------------------------------------------------
-            */
-
             'use_existing_tenant' => $this->boolean('use_existing_tenant'),
             'receive_payment' => $this->boolean('receive_payment'),
 
-            /*
-            |--------------------------------------------------------------------------
-            | Currency
-            |--------------------------------------------------------------------------
-            */
+
+            'phone' => $this->normalizePhone($this->input('phone')),
 
             'price' => $this->price
                 ? str_replace('.', '', $this->price)
@@ -48,13 +42,9 @@ class StoreTenantRequest extends FormRequest
 
     public function rules(): array
     {
-        return [
+        $isNewTenant = ! $this->boolean('use_existing_tenant');
 
-            /*
-            |--------------------------------------------------------------------------
-            | Existing Tenant
-            |--------------------------------------------------------------------------
-            */
+        return [
 
             'use_existing_tenant' => ['boolean'],
 
@@ -64,30 +54,23 @@ class StoreTenantRequest extends FormRequest
                 'exists:m_penyewa,id',
             ],
 
-            /*
-            |--------------------------------------------------------------------------
-            | New Tenant
-            |--------------------------------------------------------------------------
-            */
+            'name' => $isNewTenant
+                ? ['required', 'string', 'max:150']
+                : ['nullable'],
 
-            'name' => [
-                'required_unless:use_existing_tenant,true',
-                'nullable',
-                'string',
-                'max:150',
-            ],
+            'nik' => $isNewTenant
+                ? [
+                    'bail',
+                    'required',
+                    'digits:16',
+                    $this->nikOfDeletedTenant(),
+                    Rule::unique('m_penyewa', 'nik'),
+                ]
+                : ['nullable'],
 
-            'nik' => [
-                'required_unless:use_existing_tenant,true',
-                'nullable',
-                'digits:16',
-                Rule::unique('m_penyewa', 'nik'),
-            ],
-
-            'phone' => [
-                'nullable',
-                'digits_between:9,13',
-            ],
+            'phone' => $isNewTenant
+                ? ['required', 'regex:'.self::PHONE_PATTERN]
+                : ['nullable'],
 
             'email' => [
                 'nullable',
@@ -116,12 +99,6 @@ class StoreTenantRequest extends FormRequest
                 'nullable',
                 'string',
             ],
-
-            /*
-            |--------------------------------------------------------------------------
-            | Rental
-            |--------------------------------------------------------------------------
-            */
 
             'asset_id' => [
                 'required',
@@ -156,12 +133,6 @@ class StoreTenantRequest extends FormRequest
                 'min:0',
             ],
 
-            /*
-            |--------------------------------------------------------------------------
-            | First Payment
-            |--------------------------------------------------------------------------
-            */
-
             'receive_payment' => [
                 'boolean',
             ],
@@ -194,9 +165,41 @@ class StoreTenantRequest extends FormRequest
         ];
     }
 
+    public function messages(): array
+    {
+        return $this->identityMessages();
+    }
+
     public function withValidator($validator): void
     {
         $validator->after(function ($validator) {
+            $cycle = $this->input('billing_cycle');
+
+            if (
+                in_array($cycle, ['Weekly', 'Monthly', 'Yearly'], true)
+                && filled($this->input('start_date'))
+                && filled($this->input('end_date'))
+                && ! $validator->errors()->hasAny(['billing_cycle', 'start_date', 'end_date'])
+            ) {
+                $start = Carbon::parse($this->input('start_date'))->startOfDay();
+
+                $expectedEnd = match ($cycle) {
+                    'Weekly' => $start->copy()->addWeek(),
+                    'Monthly' => $start->copy()->addMonth(),
+                    'Yearly' => $start->copy()->addYear(),
+                };
+
+                if (! Carbon::parse($this->input('end_date'))->startOfDay()->equalTo($expectedEnd)) {
+                    $unit = ['Weekly' => 'week', 'Monthly' => 'month', 'Yearly' => 'year'][$cycle];
+
+                    $validator->errors()->add(
+                        'billing_cycle',
+                        "The end date does not match the {$cycle} billing cycle. It must be exactly one {$unit} "
+                        .'after the start date. Choose the billing cycle again to recalculate it.'
+                    );
+                }
+            }
+
             if ((float) $this->input('paid_amount', 0) > 0 && blank($this->input('payment_date'))) {
                 $validator->errors()->add('payment_date', 'A payment date is required when a payment amount is entered.');
             }

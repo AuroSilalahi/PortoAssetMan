@@ -8,7 +8,6 @@ class StoreAssetRequest extends FormRequest
 {
     public const MAX_PHOTOS = 5;
 
-    /** Maximum size per photo, in kilobytes (5 MB). */
     public const MAX_PHOTO_KB = 5120;
 
     public function authorize(): bool
@@ -18,18 +17,42 @@ class StoreAssetRequest extends FormRequest
 
     protected function prepareForValidation(): void
     {
+        $merge = [];
+
         $code = $this->input('asset_code');
-        $acquisitionValue = $this->input('acquisition_value');
 
         if (is_string($code)) {
-            $this->merge(['asset_code' => trim($code)]);
+            $merge['asset_code'] = trim($code);
         }
 
-        if (is_string($acquisitionValue)) {
-            $this->merge([
-                'acquisition_value' => str_replace('.', '', $acquisitionValue),
-            ]);
+        $value = $this->input('acquisition_value');
+
+        if (is_string($value)) {
+            $merge['acquisition_value'] = $this->normalizeRupiah($value);
         }
+
+        if ($merge !== []) {
+            $this->merge($merge);
+        }
+    }
+
+    private function normalizeRupiah(string $value): ?string
+    {
+        $clean = trim(preg_replace('/^\s*rp\.?\s*/i', '', $value));
+
+        if ($clean === '') {
+            return null;
+        }
+
+        if (str_contains($clean, ',')) {
+            return str_replace(',', '.', str_replace('.', '', $clean));
+        }
+
+        if (preg_match('/^\d{1,3}(\.\d{3})+$/', $clean)) {
+            return str_replace('.', '', $clean);
+        }
+
+        return $clean;
     }
 
     public function rules(): array
@@ -40,8 +63,8 @@ class StoreAssetRequest extends FormRequest
             'asset_cat_id'      => ['required', 'exists:r_asset_catg,id'],
             'wilayah_id'        => ['required', 'exists:r_wilayah,id'],
             'address'           => ['required', 'string'],
-            'latitude'          => ['nullable', 'numeric', 'between:-90,90'],
-            'longitude'         => ['nullable', 'numeric', 'between:-180,180'],
+            'latitude'          => ['nullable', 'numeric', 'between:-90,90', 'required_with:longitude'],
+            'longitude'         => ['nullable', 'numeric', 'between:-180,180', 'required_with:latitude'],
             'status'            => ['required', 'in:Available,Occupied,Maintenance,Reserved'],
             'purchase_date'     => ['nullable', 'date'],
             'acquisition_value' => ['nullable', 'numeric', 'min:0'],

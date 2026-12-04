@@ -36,7 +36,6 @@ class AssetPhoto extends Model
         try {
             $disk = Storage::disk('s3');
 
-            // Prefer pre-signed temporary URL (10 min expiry)
             if (method_exists($disk, 'temporaryUrl')) {
                 return $disk->temporaryUrl($this->file_path, now()->addMinutes(10));
             }
@@ -49,7 +48,6 @@ class AssetPhoto extends Model
                 'file_path' => $this->file_path,
             ]);
 
-            // Fallback to a direct S3 public URL
             $bucket = config('filesystems.disks.s3.bucket');
             $region = config('filesystems.disks.s3.region');
 

@@ -5,13 +5,15 @@ namespace App\Http\Controllers;
 use App\Http\Requests\Tenant\StoreTenantRequest;
 use App\Models\Asset;
 use App\Models\Payment;
+use App\Models\PaymentTransaction;
 use App\Models\Rental;
 use App\Models\Tenant;
 use Carbon\Carbon;
 use Illuminate\Http\Request;
 use Illuminate\Support\Arr;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\Storage;
+use Illuminate\Support\Facades\Log;
+use Illuminate\Validation\ValidationException;
 
 class RentalController extends Controller
 {
@@ -76,33 +78,13 @@ class RentalController extends Controller
     public function store(StoreTenantRequest $request)
     {
         $user = $request->user();
-        $asset = Asset::query()
-            ->when($user->isStaff(), fn ($query) => $query->where('wilayah_id', $user->wilayah_id))
-            ->findOrFail($request->asset_id);
-
-        if ($asset->status !== 'Available') {
-            return back()
-                ->withInput()
-                ->withErrors(['asset_id' => 'This asset is not available for rental.']);
-        }
-
-        $occupied = Rental::where('asset_id', $request->asset_id)
-            ->where('status', 'Active')
-            ->where('end_date', '>=', Carbon::today())
-            ->exists();
-
-        if ($occupied) {
-            return back()
-                ->withInput()
-                ->withErrors([
-                    'asset_id' => 'This asset is already occupied.',
-                ]);
-        }
 
         $validated = $request->validated();
 
-        // Resolve an existing tenant up front (this also enforces regional visibility)
-        // so a renewal can be checked for unpaid balances before anything is written.
+        $request->validate([
+            'payment_proof' => ['nullable', 'file', 'mimes:jpg,jpeg,png,pdf', 'max:5120'],
+        ]);
+
         $existingTenant = null;
 
         if ($validated['use_existing_tenant']) {
@@ -131,10 +113,44 @@ class RentalController extends Controller
             }
         }
 
+        $today = Carbon::today();
+        $startDate = Carbon::parse($validated['start_date'])->startOfDay();
+        $endDate = Carbon::parse($validated['end_date'])->startOfDay();
+
+        if ($endDate->lt($today)) {
+            $contractStatus = 'Finished';
+        } elseif ($startDate->gt($today)) {
+            $contractStatus = 'Pending';
+        } else {
+            $contractStatus = 'Active';
+        }
+
         $storedProof = null;
 
         try {
-            DB::transaction(function () use ($asset, $request, $user, $validated, $existingTenant, &$storedProof) {
+            DB::transaction(function () use ($request, $user, $validated, $existingTenant, $today, $contractStatus, &$storedProof) {
+                $asset = Asset::query()
+                    ->when($user->isStaff(), fn ($query) => $query->where('wilayah_id', $user->wilayah_id))
+                    ->lockForUpdate()
+                    ->findOrFail($validated['asset_id']);
+
+                if ($asset->status !== 'Available') {
+                    throw ValidationException::withMessages([
+                        'asset_id' => 'This asset is not available for rental.',
+                    ]);
+                }
+
+                $taken = Rental::where('asset_id', $asset->id)
+                    ->whereIn('status', ['Active', 'Pending'])
+                    ->where('end_date', '>=', $today)
+                    ->exists();
+
+                if ($taken) {
+                    throw ValidationException::withMessages([
+                        'asset_id' => 'This asset is already occupied or reserved.',
+                    ]);
+                }
+
                 $tenant = $existingTenant ?? Tenant::create(
                     Arr::only($validated, [
                         'name',
@@ -162,14 +178,10 @@ class RentalController extends Controller
                 $rentalData['asset_name_snapshot'] = $asset->asset_name;
                 $rentalData['contract_number'] = Rental::generateContractNumber();
                 $rentalData['deposit'] = $rentalData['deposit'] ?? 0;
-
-                $isPast = Carbon::parse($rentalData['end_date'])->lt(Carbon::today());
-                $rentalData['status'] = $isPast ? 'Finished' : 'Active';
+                $rentalData['status'] = $contractStatus;
 
                 $rental = Rental::create($rentalData);
 
-                // One invoice per contract. The penalty-free period runs from the rental
-                // start date (the billing date), so due_date is the last free day.
                 $lastFreeDay = Carbon::parse($rental->start_date)
                     ->addDays(Payment::graceDaysFor($rental->billing_cycle));
 
@@ -185,7 +197,6 @@ class RentalController extends Controller
                     'status' => 'Unpaid',
                 ]);
 
-                // A contract entered after the fact may already be late.
                 $payment->setRelation('rental', $rental);
                 $payment->refreshOverdueStatus();
 
@@ -193,9 +204,21 @@ class RentalController extends Controller
 
                 if (! empty($validated['receive_payment']) && $amount > 0) {
                     if ($request->hasFile('payment_proof')) {
-                        $storedProof = $request
-                            ->file('payment_proof')
-                            ->store('payment-proof', 'public');
+                        try {
+                            $storedProof = PaymentTransaction::storeProof(
+                                $payment->id,
+                                $request->file('payment_proof')
+                            );
+                        } catch (\Throwable $e) {
+                            Log::error('Payment proof upload failed while creating a rental', [
+                                'message' => $e->getMessage(),
+                                'exception' => $e,
+                            ]);
+
+                            throw ValidationException::withMessages([
+                                'payment_proof' => 'The proof could not be uploaded, so the contract was not saved. Please try again.',
+                            ]);
+                        }
 
                         $payment->update(['payment_proof' => $storedProof]);
                     }
@@ -212,25 +235,32 @@ class RentalController extends Controller
                     );
                 }
 
-                if ($rentalData['status'] === 'Active') {
-                    Asset::whereKey($asset->id)
-                        ->update([
-                            'status' => 'Occupied',
-                        ]);
+                if ($contractStatus === 'Active') {
+                    Asset::whereKey($asset->id)->update(['status' => 'Occupied']);
+                } elseif ($contractStatus === 'Pending') {
+                    Asset::whereKey($asset->id)->update(['status' => 'Reserved']);
                 }
             });
         } catch (\Throwable $e) {
-            // The database work is rolled back; do not leave an orphaned proof file behind.
-            if ($storedProof) {
-                Storage::disk('public')->delete($storedProof);
-            }
+            PaymentTransaction::discardProof($storedProof);
 
             throw $e;
         }
 
+        $message = 'Rental contract created successfully.';
+
+        if ($contractStatus === 'Pending') {
+            $holdDays = Rental::holdDaysFor($validated['billing_cycle']);
+
+            $message .= ' It stays Pending and the asset is Reserved until '
+                .$startDate->format('d M Y')
+                .'. If no payment arrives within '.$holdDays.' '.($holdDays === 1 ? 'day' : 'days')
+                .' after that date, the booking is released automatically.';
+        }
+
         return redirect()
             ->route('rental.index')
-            ->with('success', 'Rental contract created successfully.');
+            ->with('success', $message);
     }
 
     public function show(Rental $rental)
@@ -260,17 +290,17 @@ class RentalController extends Controller
     {
         $this->ensureAccessible($rental);
 
-        if ($rental->status === 'Active') {
-            $rental->update(['status' => 'Cancelled']);
-
-            if ($rental->asset) {
-                $rental->asset->update(['status' => 'Available']);
-            }
+        if (! in_array($rental->status, ['Pending', 'Active'], true)) {
+            return redirect()
+                ->route('rental.show', $rental)
+                ->with('error', 'Only Pending or Active contracts can be cancelled. This contract is '.$rental->status.'.');
         }
+
+        $rental->cancelContract();
 
         return redirect()
             ->route('rental.index')
-            ->with('success', 'Rental contract cancelled successfully.');
+            ->with('success', 'Rental contract cancelled successfully. Money already received stays recorded.');
     }
 
     private function ensureAccessible(Rental $rental): void

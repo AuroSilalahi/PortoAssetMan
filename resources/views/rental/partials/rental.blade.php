@@ -62,9 +62,9 @@
                                                     focus:border-blue-500 focus:ring-2 focus:ring-blue-200
                                                     focus:bg-white transition">
 
-                <option value="Weekly">Weekly</option>
-                <option value="Monthly">Monthly</option>
-                <option value="Yearly">Yearly</option>
+                <option value="Weekly" @selected(old('billing_cycle') === 'Weekly')>Weekly</option>
+                <option value="Monthly" @selected(old('billing_cycle') === 'Monthly')>Monthly</option>
+                <option value="Yearly" @selected(old('billing_cycle') === 'Yearly')>Yearly</option>
 
             </select>
 
@@ -114,6 +114,15 @@
             <input type="date" id="start_date" name="start_date" value="{{ old('start_date') }}" class="w-full rounded-lg border border-gray-300 bg-gray-50 px-3 py-2
                                                     focus:border-blue-500 focus:ring-2 focus:ring-blue-200
                                                     focus:bg-white transition">
+
+            <p class="mt-1 text-xs text-gray-500">
+                A start date in the future creates a Pending contract and the asset is Reserved.
+                If nothing is paid within
+                {{ \App\Models\Rental::PENDING_HOLD_DAYS['Weekly'] }} day (Weekly),
+                {{ \App\Models\Rental::PENDING_HOLD_DAYS['Monthly'] }} days (Monthly) or
+                {{ \App\Models\Rental::PENDING_HOLD_DAYS['Yearly'] }} days (Yearly) after the start date,
+                the booking is released automatically.
+            </p>
 
         </div>
 

@@ -6,11 +6,6 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\Validator;
 
-/**
- * Same rules as StoreAssetRequest (same tables, same limits), except:
- *  - asset_code is required and ignores the asset being edited
- *  - existing photos count toward the maximum
- */
 class UpdateAssetRequest extends StoreAssetRequest
 {
     public function rules(): array

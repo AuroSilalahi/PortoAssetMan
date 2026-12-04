@@ -9,6 +9,7 @@
             'Paid' => 'bg-green-100 text-green-700',
             'Overdue' => 'bg-red-100 text-red-700',
             'Partial' => 'bg-yellow-100 text-yellow-700',
+            'Cancelled' => 'bg-gray-200 text-gray-600',
             default => 'bg-slate-100 text-slate-700',
         };
 
@@ -129,7 +130,7 @@
                     </div>
                 </dl>
 
-                @if ((float) $payment->penalty > 0 && $quote['late_days'] > 0)
+                @if ($payment->status !== 'Cancelled' && (float) $payment->penalty > 0 && $quote['late_days'] > 0)
                     <p class="mt-4 rounded-lg bg-red-50 px-3 py-2 text-xs text-red-700">
                         Penalty: {{ $quote['late_days'] }} late {{ \Illuminate\Support\Str::plural('day', $quote['late_days']) }}
                         &times; {{ \App\Models\Payment::PENALTY_PERCENT_PER_DAY }}% of the rental price per day
@@ -137,10 +138,14 @@
                         @if ($quote['penalty_capped']) &mdash; the maximum has been reached @endif
                         @if ($quote['penalty_frozen']) &mdash; stopped growing when the rental price was paid @endif.
                     </p>
-                @elseif ($payment->status !== 'Paid' && $quote['grace_ends_on'])
+                @elseif (! in_array($payment->status, ['Paid', 'Cancelled'], true) && $quote['grace_ends_on'])
                     <p class="mt-4 rounded-lg bg-slate-50 px-3 py-2 text-xs text-slate-600">
                         No penalty yet. It starts the day after
                         {{ \Illuminate\Support\Carbon::parse($quote['grace_ends_on'])->format('d M Y') }}.
+                    </p>
+                @elseif ($payment->status === 'Cancelled')
+                    <p class="mt-4 rounded-lg bg-slate-50 px-3 py-2 text-xs text-slate-600">
+                        This contract was cancelled, so the invoice is closed. Money already received stays recorded.
                     </p>
                 @endif
 
@@ -185,7 +190,7 @@
                                         <td class="py-2 pr-4">{{ $transaction->receiver?->name ?? '-' }}</td>
                                         <td class="py-2 pr-4">
                                             @if ($transaction->payment_proof)
-                                                <a href="{{ \Illuminate\Support\Facades\Storage::disk('public')->url($transaction->payment_proof) }}"
+                                                <a href="{{ route('payment.transactions.proof', [$payment, $transaction]) }}"
                                                     target="_blank" rel="noopener"
                                                     class="text-blue-600 hover:underline">View</a>
                                             @else
@@ -329,7 +334,6 @@
                         setText('q-remaining', rupiah(q.remaining));
                         amountInput.max = q.remaining;
                     } catch (e) {
-                        // The server re-checks everything on save, so a failed preview is harmless.
                     }
                 }
 

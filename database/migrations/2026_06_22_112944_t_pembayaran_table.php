@@ -71,6 +71,7 @@ return new class extends Migration {
                 'Partial',
                 'Unpaid',
                 'Overdue',
+                'Cancelled',
             ])->default('Unpaid');
 
             $table->timestamps();

@@ -8,6 +8,23 @@
             </a>
         </x-page-header>
 
+        @if(session('error'))
+            <div class="bg-red-100 border border-red-400 text-red-700 px-4 py-3 rounded mb-5">
+                {{ session('error') }}
+            </div>
+        @endif
+
+        @if($rental->status === 'Pending')
+            <div class="bg-amber-50 border border-amber-300 text-amber-800 px-4 py-3 rounded mb-5 text-sm">
+                @if((float) $rental->payments->sum('paid_amount') > 0)
+                    Payment received. This contract becomes Active on {{ \Carbon\Carbon::parse($rental->start_date)->format('d M Y') }}.
+                @else
+                    No payment received yet. Pay by {{ $rental->holdEndsOn()?->format('d M Y') }},
+                    or the booking is cancelled automatically and the asset is released.
+                @endif
+            </div>
+        @endif
+
         <div class="bg-white rounded-lg shadow p-6 space-y-4">
             <div class="grid md:grid-cols-2 gap-4">
                 <div>

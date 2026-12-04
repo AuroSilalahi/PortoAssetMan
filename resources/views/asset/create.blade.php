@@ -1,3 +1,4 @@
+{{-- Place in resources/views/asset/create.blade.php --}}
 @extends('layouts.app')
 
 @section('content')
@@ -9,6 +10,13 @@
                 Back to Assets
             </a>
         </x-page-header>
+
+        {{-- Shown when the controller catches an S3 / database failure --}}
+        @if (session('error'))
+            <div class="mb-4 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">
+                {{ session('error') }}
+            </div>
+        @endif
 
         <div class="bg-white shadow rounded-xl overflow-hidden">
 
@@ -39,6 +47,9 @@
                                 <label class="block mb-2 text-sm font-medium text-slate-700">Asset Name</label>
                                 <input type="text" name="asset_name" value="{{ old('asset_name') }}"
                                     class="w-full rounded-xl border border-slate-300 bg-white px-4 py-3 text-slate-900 focus:border-blue-500 focus:ring-2 focus:ring-blue-200 transition">
+                                @error('asset_name')
+                                    <p class="text-sm text-red-600 mt-2">{{ $message }}</p>
+                                @enderror
                             </div>
 
                             <div>
@@ -52,21 +63,22 @@
                                         </option>
                                     @endforeach
                                 </select>
+                                @error('asset_cat_id')
+                                    <p class="text-sm text-red-600 mt-2">{{ $message }}</p>
+                                @enderror
                             </div>
 
                             <div>
                                 <label class="block mb-2 text-sm font-medium text-slate-700">Status</label>
                                 <select name="status"
                                     class="w-full rounded-xl border border-slate-300 bg-white px-4 py-3 text-slate-900 focus:border-blue-500 focus:ring-2 focus:ring-blue-200 transition">
-                                    <option value="Available" {{ old('status') === 'Available' ? 'selected' : '' }}>Available
-                                    </option>
-                                    <option value="Occupied" {{ old('status') === 'Occupied' ? 'selected' : '' }}>Occupied
-                                    </option>
-                                    <option value="Maintenance" {{ old('status') === 'Maintenance' ? 'selected' : '' }}>
-                                        Maintenance</option>
-                                    <option value="Reserved" {{ old('status') === 'Reserved' ? 'selected' : '' }}>Reserved
-                                    </option>
+                                    @foreach (['Available', 'Occupied', 'Maintenance', 'Reserved'] as $status)
+                                        <option value="{{ $status }}" @selected(old('status') === $status)>{{ $status }}</option>
+                                    @endforeach
                                 </select>
+                                @error('status')
+                                    <p class="text-sm text-red-600 mt-2">{{ $message }}</p>
+                                @enderror
                             </div>
                         </div>
                     </div>
@@ -85,44 +97,64 @@
                                         </option>
                                     @endforeach
                                 </select>
+                                @error('wilayah_id')
+                                    <p class="text-sm text-red-600 mt-2">{{ $message }}</p>
+                                @enderror
                             </div>
 
                             <div>
                                 <label class="block mb-2 text-sm font-medium text-slate-700">Address</label>
                                 <textarea name="address" rows="3"
                                     class="w-full rounded-xl border border-slate-300 bg-white px-4 py-3 text-slate-900 focus:border-blue-500 focus:ring-2 focus:ring-blue-200 transition">{{ old('address') }}</textarea>
+                                @error('address')
+                                    <p class="text-sm text-red-600 mt-2">{{ $message }}</p>
+                                @enderror
                             </div>
 
                             <div class="grid gap-5 md:grid-cols-2">
                                 <div>
                                     <label class="block mb-2 text-sm font-medium text-slate-700">Latitude</label>
-                                    <input type="text" name="latitude" value="{{ old('latitude') }}"
+                                    <input type="text" name="latitude" inputmode="decimal" value="{{ old('latitude') }}"
                                         class="w-full rounded-xl border border-slate-300 bg-white px-4 py-3 text-slate-900 focus:border-blue-500 focus:ring-2 focus:ring-blue-200 transition">
+                                    @error('latitude')
+                                        <p class="text-sm text-red-600 mt-2">{{ $message }}</p>
+                                    @enderror
                                 </div>
 
                                 <div>
                                     <label class="block mb-2 text-sm font-medium text-slate-700">Longitude</label>
-                                    <input type="text" name="longitude" value="{{ old('longitude') }}"
+                                    <input type="text" name="longitude" inputmode="decimal" value="{{ old('longitude') }}"
                                         class="w-full rounded-xl border border-slate-300 bg-white px-4 py-3 text-slate-900 focus:border-blue-500 focus:ring-2 focus:ring-blue-200 transition">
+                                    @error('longitude')
+                                        <p class="text-sm text-red-600 mt-2">{{ $message }}</p>
+                                    @enderror
                                 </div>
                             </div>
+
+                            {{-- Click the map to fill latitude and longitude --}}
+                            <x-location.picker />
 
                             <div>
                                 <label class="block mb-2 text-sm font-medium text-slate-700">Purchase Date</label>
                                 <input type="date" name="purchase_date" value="{{ old('purchase_date') }}"
                                     class="w-full rounded-xl border border-slate-300 bg-white px-4 py-3 text-slate-900 focus:border-blue-500 focus:ring-2 focus:ring-blue-200 transition">
+                                @error('purchase_date')
+                                    <p class="text-sm text-red-600 mt-2">{{ $message }}</p>
+                                @enderror
                             </div>
 
                             <div>
                                 <label class="block mb-2 text-sm font-medium text-slate-700">Acquisition Value</label>
-                                <div class="flex">
-                                    <span class="inline-flex items-center rounded-l-xl border border-r-0 border-slate-300 bg-slate-100 px-4 text-slate-700">
-                                        Rp
-                                    </span>
-                                    <input type="text" inputmode="numeric" id="acquisition_value" name="acquisition_value"
-                                        value="{{ old('acquisition_value') }}"
-                                        class="w-full rounded-r-xl border border-slate-300 bg-white px-4 py-3 text-slate-900 focus:border-blue-500 focus:ring-2 focus:ring-blue-200 transition">
-                                </div>
+                                @php
+                                    $acquisition = old('acquisition_value');
+                                    $acquisition = is_numeric($acquisition)
+                                        ? 'Rp ' . number_format((int) round((float) $acquisition), 0, ',', '.')
+                                        : '';
+                                @endphp
+                                {{-- Shown as "Rp 5.000.000"; the form submits plain digits (5000000). --}}
+                                <input type="text" name="acquisition_value" inputmode="numeric" data-currency
+                                    autocomplete="off" placeholder="Rp 0" value="{{ $acquisition }}"
+                                    class="w-full rounded-xl border border-slate-300 bg-white px-4 py-3 text-slate-900 placeholder:text-slate-400 focus:border-blue-500 focus:ring-2 focus:ring-blue-200 transition">
                                 @error('acquisition_value')
                                     <p class="text-sm text-red-600 mt-2">{{ $message }}</p>
                                 @enderror
@@ -132,11 +164,14 @@
                                 <label class="block mb-2 text-sm font-medium text-slate-700">Notes</label>
                                 <textarea name="notes" rows="4"
                                     class="w-full rounded-xl border border-slate-300 bg-white px-4 py-3 text-slate-900 focus:border-blue-500 focus:ring-2 focus:ring-blue-200 transition">{{ old('notes') }}</textarea>
+                                @error('notes')
+                                    <p class="text-sm text-red-600 mt-2">{{ $message }}</p>
+                                @enderror
                             </div>
                         </div>
                     </div>
 
-                    <div class="bg-slate-50 rounded-3xl border border-slate-200 p-6">
+                    <div class="bg-slate-50 rounded-3xl border border-slate-200 p-6 md:col-span-2">
                         <h2 class="text-xl font-semibold text-slate-900 mb-4">Asset Photo</h2>
 
                         <div class="space-y-5">
@@ -149,10 +184,10 @@
                                     class="w-full rounded-xl border border-slate-300 bg-white px-4 py-3 text-slate-900 focus:border-blue-500 focus:ring-2 focus:ring-blue-200 transition">
 
                                 <p class="text-xs text-slate-500 mt-2">
-                                    JPG, JPEG, PNG, or WEBP. Maximum 5 MB.
+                                    JPG, JPEG, PNG, or WEBP. Maximum 5 MB per photo, up to 5 photos.
                                 </p>
 
-                                @error('photo')
+                                @error('photos')
                                     <p class="text-sm text-red-600 mt-2">{{ $message }}</p>
                                 @enderror
                                 @error('photos.*')
@@ -179,22 +214,51 @@
         </div>
     </div>
 
-@endsection
-
-@push('scripts')
+    {{-- Rupiah inputs. Add the attribute data-currency to any text input to get "Rp 5.000.000"
+         on screen while the form submits plain digits (5000000). Safe to include twice. --}}
     <script>
-        document.addEventListener('DOMContentLoaded', () => {
-            const acquisitionValue = document.getElementById('acquisition_value');
+        (function () {
+            if (window.__currencyInputsReady) return;
+            window.__currencyInputsReady = true;
 
-            if (! acquisitionValue) return;
-
-            const formatRupiah = () => {
-                const value = acquisitionValue.value.replace(/\D/g, '');
-                acquisitionValue.value = value ? Number(value).toLocaleString('id-ID') : '';
+            const digitsOnly = (text) => (text || '').replace(/\D/g, '');
+            const render = (digits) => {
+                const clean = digits.replace(/^0+(?=\d)/, '');
+                return clean ? 'Rp ' + clean.replace(/\B(?=(\d{3})+(?!\d))/g, '.') : '';
             };
 
-            acquisitionValue.addEventListener('input', formatRupiah);
-            formatRupiah();
-        });
+            function format(input) {
+                const caret = input.selectionStart ?? input.value.length;
+                const digitsBeforeCaret = digitsOnly(input.value.slice(0, caret)).length;
+
+                input.value = render(digitsOnly(input.value));
+
+                let position = 0;
+                let seen = 0;
+                while (position < input.value.length && seen < digitsBeforeCaret) {
+                    if (/\d/.test(input.value[position])) seen++;
+                    position++;
+                }
+                input.setSelectionRange(position, position);
+            }
+
+            document.querySelectorAll('input[data-currency]').forEach((input) => {
+                const start = /^\d+\.\d+$/.test(input.value) ? input.value.split('.')[0] : digitsOnly(input.value);
+                input.value = render(start);
+
+                input.addEventListener('input', () => format(input));
+
+                const form = input.form;
+                if (form && !form.dataset.currencyBound) {
+                    form.dataset.currencyBound = '1';
+                    form.addEventListener('submit', () => {
+                        form.querySelectorAll('input[data-currency]').forEach((field) => {
+                            field.value = digitsOnly(field.value);
+                        });
+                    });
+                }
+            });
+        })();
     </script>
-@endpush
+
+@endsection

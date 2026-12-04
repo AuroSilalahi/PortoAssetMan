@@ -7,9 +7,18 @@ use Illuminate\Validation\Rule;
 
 class UpdateTenantRequest extends FormRequest
 {
+    use ValidatesTenantIdentity;
+
     public function authorize(): bool
     {
         return true;
+    }
+
+    protected function prepareForValidation(): void
+    {
+        $this->merge([
+            'phone' => $this->normalizePhone($this->input('phone')),
+        ]);
     }
 
     public function rules(): array
@@ -24,19 +33,28 @@ class UpdateTenantRequest extends FormRequest
                     ->ignore($this->tenant)
             ],
 
-            'name' => 'required|string',
+            'name' => ['required', 'string', 'max:150'],
+
             'nik' => [
+                'bail',
                 'required',
-                'string',
-                'max:20',
+                'digits:16',
+                $this->nikOfDeletedTenant(),
                 Rule::unique('m_penyewa')->ignore($this->tenant),
             ],
-            'phone' => 'nullable|string',
+
+            'phone' => ['required', 'regex:'.self::PHONE_PATTERN],
+
             'email' => 'nullable|email',
             'address' => 'nullable|string',
             'npwp' => 'nullable|string',
             'emergency_contact' => 'nullable|string',
             'notes' => 'nullable|string'
         ];
+    }
+
+    public function messages(): array
+    {
+        return $this->identityMessages();
     }
 }

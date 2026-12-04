@@ -9,21 +9,6 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 
-/**
- * One invoice per rental contract.
- *
- * Billing rules
- *  - Billing date  = the rental's start_date.
- *  - Grace period  = Weekly 3 / Monthly 7 / Yearly 30 days after the billing date.
- *  - Penalty       = 1% of the rental price for every day late, capped at 35% of the price.
- *  - Late days     = days after the last grace day (the last grace day itself is still free).
- *  - Payments are applied to the price first, then to the penalty.
- *  - The penalty stops growing on the day the price is fully covered.
- *  - All amounts are whole rupiah.
- *
- * Columns invoice_amount / paid_amount / penalty / total_payment / remaining_amount / status
- * are a cached result of those rules. total_payment means "total due" = price + penalty.
- */
 class Payment extends Model
 {
     use HasFactory;
@@ -40,7 +25,6 @@ class Payment extends Model
         'Yearly' => 30,
     ];
 
-    /** When true, a tenant who still owes money cannot be given a new rental contract. */
     public const BLOCK_NEW_RENTAL_WITH_ARREARS = true;
 
     protected $fillable = [
@@ -70,9 +54,6 @@ class Payment extends Model
         'remaining_amount' => 'decimal:2',
     ];
 
-    // ─────────────────────────────────────────────────────────────────────
-    // Relations and scopes
-    // ─────────────────────────────────────────────────────────────────────
 
     public function rental()
     {
@@ -101,16 +82,12 @@ class Payment extends Model
         });
     }
 
-    // ─────────────────────────────────────────────────────────────────────
-    // Penalty rules
-    // ─────────────────────────────────────────────────────────────────────
 
     public static function graceDaysFor(?string $billingCycle): int
     {
         return self::GRACE_DAYS[$billingCycle] ?? 0;
     }
 
-    /** The last day the tenant can pay without a penalty. */
     public function graceEndsOn(): ?Carbon
     {
         $rental = $this->relationLoaded('rental') ? $this->getRelation('rental') : $this->rental;
@@ -145,12 +122,6 @@ class Payment extends Model
         return (int) round(round((float) $this->invoice_amount) * $percent / 100);
     }
 
-    /**
-     * What the tenant owes if they pay on $asOf. This is the single source of truth:
-     * the popup, the save and the nightly job all use it.
-     *
-     * @return array<string, mixed>
-     */
     public function quote(Carbon $asOf): array
     {
         $asOf = $asOf->copy()->startOfDay();
@@ -161,7 +132,6 @@ class Payment extends Model
             ? Carbon::parse($this->principal_settled_on)->startOfDay()
             : null;
 
-        // Once the price is covered, the penalty is frozen at the day that happened.
         $frozen = $paid >= $price;
 
         if ($frozen) {
@@ -188,9 +158,6 @@ class Payment extends Model
         ];
     }
 
-    // ─────────────────────────────────────────────────────────────────────
-    // Status
-    // ─────────────────────────────────────────────────────────────────────
 
     public static function syncStatuses(): void
     {
@@ -204,6 +171,10 @@ class Payment extends Model
 
     public function refreshOverdueStatus(bool $persist = true): void
     {
+        if ($this->status === 'Cancelled') {
+            return;
+        }
+
         if (! $this->relationLoaded('rental') && ! $this->rental_id) {
             return;
         }
@@ -235,15 +206,7 @@ class Payment extends Model
         }
     }
 
-    // ─────────────────────────────────────────────────────────────────────
-    // Recording money
-    // ─────────────────────────────────────────────────────────────────────
 
-    /**
-     * Record money received on $paidOn. The penalty is calculated as of that date,
-     * so a payment entered late but made on time is not penalised.
-     * Throws a ValidationException (on the given field names) when the entry is not allowed.
-     */
     public function recordPayment(
         float $amount,
         Carbon $paidOn,
@@ -257,8 +220,13 @@ class Payment extends Model
         $transaction = DB::transaction(function () use (
             $amount, $paidOn, $method, $proofPath, $receivedBy, $note, $amountField, $dateField
         ) {
-            // Lock the row so two people recording at the same moment cannot overwrite each other.
             $payment = self::query()->with('rental')->lockForUpdate()->findOrFail($this->getKey());
+
+            if ($payment->status === 'Cancelled') {
+                throw ValidationException::withMessages([
+                    $amountField => 'This invoice belongs to a cancelled contract, so no payment can be recorded.',
+                ]);
+            }
 
             $paidOn = $paidOn->copy()->startOfDay();
             $amount = (int) round($amount);
@@ -293,9 +261,14 @@ class Payment extends Model
                 ]);
             }
 
+            $principalPart = min($amount, max($quote['invoice_amount'] - $quote['paid'], 0));
+            $penaltyPart = $amount - $principalPart;
+
             $transaction = $payment->transactions()->create([
                 'paid_on' => $paidOn->toDateString(),
                 'amount' => $amount,
+                'principal_amount' => $principalPart,
+                'penalty_amount' => $penaltyPart,
                 'penalty_snapshot' => $quote['penalty'],
                 'late_days' => $quote['late_days'],
                 'payment_method' => $method,
@@ -317,6 +290,8 @@ class Payment extends Model
 
             $payment->refreshOverdueStatus();
 
+            $payment->rental?->activateIfDue();
+
             return $transaction;
         });
 
@@ -325,11 +300,6 @@ class Payment extends Model
         return $transaction;
     }
 
-    /**
-     * Unpaid invoices of a tenant (ignoring cancelled contracts), with amounts as of today.
-     *
-     * @return Collection<int, self>
-     */
     public static function outstandingForTenant(int $tenantId): Collection
     {
         return self::query()

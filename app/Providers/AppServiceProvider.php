@@ -14,8 +14,6 @@ class AppServiceProvider extends ServiceProvider
 
     public function boot(): void
     {
-        // Register @idr Blade directive — calls the global idr() helper from app/helpers.php
-        // Usage: @idr($price)  →  Rp 2.000.000
         Blade::directive('idr', function (string $expression) {
             return "<?php echo idr($expression); ?>";
         });

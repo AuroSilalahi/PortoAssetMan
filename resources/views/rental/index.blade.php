@@ -8,6 +8,12 @@
             </a>
         </x-page-header>
 
+        @if(session('error'))
+            <div class="bg-red-100 border border-red-400 text-red-700 px-4 py-3 rounded mb-5">
+                {{ session('error') }}
+            </div>
+        @endif
+
         @if(session('success'))
             <div class="bg-green-100 border border-green-400 text-green-700 px-4 py-3 rounded mb-5">
                 {{ session('success') }}
@@ -42,11 +48,13 @@
                         <td class="px-5 py-3">
                             <div class="flex justify-center gap-2">
                                 <a href="{{ route('rental.show', $rental) }}" class="bg-sky-500 hover:bg-sky-600 text-white px-3 py-1 rounded">View</a>
-                                <form action="{{ route('rental.destroy', $rental) }}" method="POST" onsubmit="return confirm('Cancel this contract?')">
+                                @if(in_array($rental->status, ['Pending', 'Active'], true))
+                                <form action="{{ route('rental.destroy', $rental) }}" method="POST" onsubmit="return confirm('Cancel this contract? Money already received is kept.')">
                                     @csrf
                                     @method('DELETE')
                                     <button class="bg-red-600 hover:bg-red-700 text-white px-3 py-1 rounded">Cancel</button>
                                 </form>
+                                @endif
                             </div>
                         </td>
                     </tr>

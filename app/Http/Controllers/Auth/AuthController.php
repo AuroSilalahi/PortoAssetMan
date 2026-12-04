@@ -57,7 +57,6 @@ class AuthController extends Controller
 
         RateLimiter::clear($throttleKey);
 
-        // Regenerate first so the new session is safe even if anything below fails.
         $request->session()->regenerate();
 
         if (Auth::user()->hasGlobalAccess()) {

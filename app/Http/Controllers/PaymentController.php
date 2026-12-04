@@ -3,8 +3,10 @@
 namespace App\Http\Controllers;
 
 use App\Models\Payment;
+use App\Models\PaymentTransaction;
 use Carbon\Carbon;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Validation\Rule;
 
@@ -42,20 +44,17 @@ class PaymentController extends Controller
 
         $payment->load(['rental.tenant', 'rental.asset', 'transactions.receiver']);
 
-        // Show today's figures without writing to the database on a GET request.
-        // Fully paid invoices keep their stored figures.
         if ($payment->status !== 'Paid') {
             $payment->refreshOverdueStatus(false);
         }
 
         $quote = $payment->quote(Carbon::today());
         $lastPaidOn = $payment->transactions->pluck('paid_on')->map->toDateString()->max();
-        $canRecord = $payment->status !== 'Paid' && $quote['remaining'] > 0;
+        $canRecord = ! in_array($payment->status, ['Paid', 'Cancelled'], true) && $quote['remaining'] > 0;
 
         return view('payment.show', compact('payment', 'quote', 'lastPaidOn', 'canRecord'));
     }
 
-    /** Live calculation for the "Record Payment" popup. */
     public function quote(Request $request, Payment $payment)
     {
         $this->ensureAccessible($request, $payment);
@@ -72,7 +71,6 @@ class PaymentController extends Controller
         );
     }
 
-    /** Record money received. The invoice itself is never edited by hand. */
     public function storeTransaction(Request $request, Payment $payment)
     {
         $this->ensureAccessible($request, $payment);
@@ -85,9 +83,23 @@ class PaymentController extends Controller
             'note' => ['nullable', 'string', 'max:500'],
         ]);
 
-        $proofPath = $request->hasFile('payment_proof')
-            ? $request->file('payment_proof')->store('payment-proof', 'public')
-            : null;
+        $proofPath = null;
+
+        if ($request->hasFile('payment_proof')) {
+            try {
+                $proofPath = PaymentTransaction::storeProof($payment->id, $request->file('payment_proof'));
+            } catch (\Throwable $e) {
+                Log::error('Payment proof upload failed', [
+                    'payment_id' => $payment->id,
+                    'message' => $e->getMessage(),
+                    'exception' => $e,
+                ]);
+
+                return back()
+                    ->withInput()
+                    ->withErrors(['payment_proof' => 'The proof could not be uploaded, so the payment was not saved. Please try again.']);
+            }
+        }
 
         try {
             $payment->recordPayment(
@@ -99,9 +111,7 @@ class PaymentController extends Controller
                 $data['note'] ?? null,
             );
         } catch (\Throwable $e) {
-            if ($proofPath) {
-                Storage::disk('public')->delete($proofPath);
-            }
+            PaymentTransaction::discardProof($proofPath);
 
             throw $e;
         }
@@ -109,6 +119,22 @@ class PaymentController extends Controller
         return redirect()
             ->route('payment.show', $payment)
             ->with('success', 'Payment recorded successfully.');
+    }
+
+    public function proof(Request $request, Payment $payment, PaymentTransaction $transaction)
+    {
+        $this->ensureAccessible($request, $payment);
+
+        abort_unless(
+            (int) $transaction->payment_id === (int) $payment->id && filled($transaction->payment_proof),
+            404
+        );
+
+        $disk = Storage::disk(PaymentTransaction::diskFor($transaction->payment_proof));
+
+        abort_unless($disk->exists($transaction->payment_proof), 404);
+
+        return $disk->response($transaction->payment_proof);
     }
 
     private function ensureAccessible(Request $request, Payment $payment): void
