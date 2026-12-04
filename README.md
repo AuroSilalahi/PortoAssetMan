@@ -2,7 +2,7 @@
 
 > Rental asset management for properties, tenants, contracts, invoices, and payments.
 
-Porto brings day-to-day rental operations into one system. It connects assets, tenants, rental contracts, payment history, and regional operations so a team can see what is available, occupied, reserved, overdue, or close to expiry.
+Asset Management brings day-to-day rental operations into one system. It connects assets, tenants, rental contracts, payment history, and regional operations so a team can see what is available, occupied, reserved, overdue, or close to expiry.
 
 ## At a glance
 
@@ -48,7 +48,7 @@ Create assets with a category, location, status, purchase date, acquisition valu
 
 ### Rental contracts
 
-When a contract is created, Porto can attach an existing tenant or register a new one. It then creates the rental and its invoice in one workflow.
+When a contract is created, Asset Management can attach an existing tenant or register a new one. It then creates the rental and its invoice in one workflow.
 
 | Contract state | When it applies | Asset state |
 | --- | --- | --- |
@@ -69,7 +69,7 @@ Invoices are never edited manually. Each payment produces an append-only history
 - Staff member who recorded it
 - Optional note and payment proof
 
-Payments may be partial. Porto applies money to rental price first and then to penalty, prevents overpayment, and retains a complete transaction history.
+Payments may be partial. Asset Management applies money to rental price first and then to penalty, prevents overpayment, and retains a complete transaction history.
 
 ### Penalties and overdue status
 
@@ -91,7 +91,7 @@ S3 bucket
 └── payments/proofs/{payment-id}/...
 ```
 
-Proofs remain private. Porto serves them only through an authorized route after validating access to the related invoice and region.
+Proofs remain private. Asset Management serves them only through an authorized route after validating access to the related invoice and region.
 
 ## Access model
 
@@ -123,8 +123,8 @@ Proofs remain private. Porto serves them only through an authorized route after 
 ### Setup
 
 ```bash
-git clone <repository-url> porto
-cd porto
+git clone <repository-url> Asset Management
+cd Asset Management
 
 composer install
 npm install
@@ -136,13 +136,13 @@ php artisan key:generate
 Update `.env` with your local database details:
 
 ```dotenv
-APP_NAME=Porto
+APP_NAME=Asset Management
 APP_URL=http://localhost:8000
 
 DB_CONNECTION=mysql
 DB_HOST=127.0.0.1
 DB_PORT=3306
-DB_DATABASE=porto_app
+DB_DATABASE=Asset Management_app
 DB_USERNAME=root
 DB_PASSWORD=
 ```
@@ -181,7 +181,7 @@ Payment proofs use the `s3` disk directly and stay private. Do not make the buck
 
 ## Scheduled status synchronization
 
-Porto synchronizes rental and payment status daily at `00:05`. The scheduled process:
+Asset Management synchronizes rental and payment status daily at `00:05`. The scheduled process:
 
 - Releases expired unpaid pending bookings
 - Activates eligible pending contracts
@@ -192,7 +192,7 @@ Porto synchronizes rental and payment status daily at `00:05`. The scheduled pro
 In production, run Laravel's scheduler every minute:
 
 ```cron
-* * * * * cd /path/to/porto-app && php artisan schedule:run >> /dev/null 2>&1
+* * * * * cd /path/to/Asset Management-app && php artisan schedule:run >> /dev/null 2>&1
 ```
 
 ## Testing
